@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -106,6 +108,9 @@ func TestWorkspaceIncludesListAndReader(t *testing.T) {
 		`aria-current="true"`,
 		`data-workspace-link`,
 		`src="/assets/reader.js"`,
+		`rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"`,
+		`rel="apple-touch-icon" href="/assets/pwa/icon-180.png"`,
+		`name="theme-color" content="#141618"`,
 	} {
 		if !strings.Contains(body, part) {
 			t.Errorf("missing %s", part)
@@ -133,5 +138,59 @@ func TestManualContentFetchRouteRemoved(t *testing.T) {
 	app.routes().ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/articles/1/fetch-content", nil))
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("manual extraction route still exists: %d", w.Code)
+	}
+}
+
+func TestPWAAssets(t *testing.T) {
+	handler := (&application{}).routes()
+	get := func(path, contentType string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != contentType ||
+			w.Header().Get("Cache-Control") != "no-store" ||
+			!strings.Contains(w.Header().Get("Content-Security-Policy"), "manifest-src 'self'") {
+			t.Fatalf("%s: status %d, headers %v", path, w.Code, w.Header())
+		}
+		return w
+	}
+
+	var manifest struct {
+		ID       string
+		StartURL string `json:"start_url"`
+		Scope    string
+		Name     string
+		Display  string
+		Icons    []struct {
+			Src   string
+			Sizes string
+			Type  string
+		}
+	}
+	w := get("/manifest.webmanifest", "application/manifest+json")
+	if err := json.Unmarshal(w.Body.Bytes(), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest.ID != "/" || manifest.StartURL != "/" || manifest.Scope != "/" ||
+		manifest.Name != "RSS Reader" || manifest.Display != "standalone" || len(manifest.Icons) != 2 {
+		t.Fatalf("unexpected manifest: %+v", manifest)
+	}
+
+	checkIcon := func(path string, size int) {
+		t.Helper()
+		config, err := png.DecodeConfig(get(path, "image/png").Body)
+		if err != nil || config.Width != size || config.Height != size {
+			t.Fatalf("%s: dimensions %dx%d, error %v", path, config.Width, config.Height, err)
+		}
+	}
+	checkIcon("/assets/pwa/icon-180.png", 180)
+	sizes := map[string]int{"192x192": 192, "512x512": 512}
+	for _, icon := range manifest.Icons {
+		size := sizes[icon.Sizes]
+		if size == 0 || icon.Type != "image/png" {
+			t.Fatalf("unexpected manifest icon: %+v", icon)
+		}
+		delete(sizes, icon.Sizes)
+		checkIcon(icon.Src, size)
 	}
 }
