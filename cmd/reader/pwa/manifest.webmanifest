@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "name": "RSS Reader",
+  "short_name": "RSS Reader",
+  "lang": "ja",
+  "display": "standalone",
+  "theme_color": "#141618",
+  "background_color": "#141618",
+  "icons": [
+    {"src": "/assets/pwa/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/assets/pwa/icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

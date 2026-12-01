@@ -30,6 +30,27 @@ var pageHTML string
 //go:embed reader.js
 var readerJS string
 
+//go:embed pwa/manifest.webmanifest
+var webManifest []byte
+
+//go:embed pwa/icon-180.png
+var touchIcon []byte
+
+//go:embed pwa/icon-192.png
+var appIcon192 []byte
+
+//go:embed pwa/icon-512.png
+var appIcon512 []byte
+
+func staticAsset(contentType string, data []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", contentType)
+		if _, err := w.Write(data); err != nil {
+			log.Printf("write static asset: %v", err)
+		}
+	}
+}
+
 var page = template.Must(template.New("page").Funcs(template.FuncMap{
 	"richArticle": richArticle,
 	"articleURL":  articleURL,
@@ -98,12 +119,11 @@ func (a *application) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", a.index)
 	mux.HandleFunc("GET /admin/database", a.database)
-	mux.HandleFunc("GET /assets/reader.js", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		if _, err := w.Write([]byte(readerJS)); err != nil {
-			log.Printf("write reader script: %v", err)
-		}
-	})
+	mux.HandleFunc("GET /assets/reader.js", staticAsset("text/javascript; charset=utf-8", []byte(readerJS)))
+	mux.HandleFunc("GET /manifest.webmanifest", staticAsset("application/manifest+json", webManifest))
+	mux.HandleFunc("GET /assets/pwa/icon-180.png", staticAsset("image/png", touchIcon))
+	mux.HandleFunc("GET /assets/pwa/icon-192.png", staticAsset("image/png", appIcon192))
+	mux.HandleFunc("GET /assets/pwa/icon-512.png", staticAsset("image/png", appIcon512))
 	mux.HandleFunc("GET /articles/{id}", a.detail)
 	mux.HandleFunc("POST /feeds", a.addFeed)
 	mux.HandleFunc("POST /folders/{operation}", a.changeFolder)
@@ -134,7 +154,7 @@ func (a *application) routes() http.Handler {
 	protected := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; img-src https: http:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; manifest-src 'self'; img-src https: http:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
 		limit := int64(256 << 10)
