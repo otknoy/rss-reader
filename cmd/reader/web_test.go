@@ -108,7 +108,7 @@ func TestWorkspaceIncludesListAndReader(t *testing.T) {
 		`aria-current="true"`,
 		`data-workspace-link`,
 		`src="/assets/reader.js"`,
-		`rel="manifest" href="/manifest.webmanifest"`,
+		`rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"`,
 		`rel="apple-touch-icon" href="/assets/pwa/icon-180.png"`,
 		`name="theme-color" content="#141618"`,
 	} {
