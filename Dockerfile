@@ -8,10 +8,6 @@ COPY internal ./internal
 COPY migrations ./migrations
 RUN CGO_ENABLED=0 go build -trimpath -o /out/reader ./cmd/reader
 
-FROM build AS test
-COPY architecture ./architecture
-CMD ["go", "test", "-count=1", "./..."]
-
 FROM scratch AS runtime
 WORKDIR /app
 COPY --link --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt

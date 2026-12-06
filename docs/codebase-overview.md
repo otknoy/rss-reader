@@ -135,4 +135,4 @@ OPML は `POST /feeds/import` で受け付け、ファイル全体を検証し�
 
 - `go test ./...` で Go のテストとモジュール依存の検査を実行します。
 - `node --check cmd/reader/reader.js` で JavaScript の構文を確認します。
-- `docker compose --profile test run --build --rm test` で実 PostgreSQL を使う統合テストも実行します。統合テストは専用 DB を作り、マイグレーション、機能の組み合わせ、モジュール間の DB 権限を検証します。 [統合テスト](../cmd/reader/integration_test.go)
+- `go test ./...` は Testcontainers で PostgreSQL を起動し、マイグレーション、機能の組み合わせ、モジュール間の DB 権限を検証します。 [統合テスト](../cmd/reader/integration_test.go)
