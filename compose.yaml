@@ -109,20 +109,6 @@ services:
       - source: prometheus-config
         target: /etc/prometheus/prometheus.yml
 
-  test:
-    profiles: [test]
-    image: rss-reader:test
-    build:
-      context: .
-      target: test
-    environment:
-      INTEGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD:-local-admin}@db:5432/reader?sslmode=disable
-      FEEDS_DATABASE_URL: postgres://feeds_app:${FEEDS_PASSWORD:-local-feeds}@db:5432/reader?sslmode=disable
-      ARTICLES_DATABASE_URL: postgres://articles_app:${ARTICLES_PASSWORD:-local-articles}@db:5432/reader?sslmode=disable
-    depends_on:
-      db:
-        condition: service_healthy
-
 volumes:
   postgres-data:
   prometheus-data:

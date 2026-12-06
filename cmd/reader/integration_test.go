@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"encoding/xml"
@@ -11,7 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
+	"path/filepath"
 	"regexp"
 	"rss-reader/internal/articles"
 	articlepostgres "rss-reader/internal/articles/postgres"
@@ -25,63 +26,72 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
-// Every run gets its own database. No development tables are cleared.
+const (
+	feedsRole    = "feeds_app"
+	articlesRole = "articles_app"
+)
+
 func setupIntegrationDB(t *testing.T) (ctx context.Context, owner, fdb, adb *sql.DB, connect func(string) *sql.DB) {
 	t.Helper()
-	adminDSN := os.Getenv("INTEGRATION_DATABASE_URL")
-	if adminDSN == "" {
-		t.Skip("run via docker compose --profile test run --build --rm test")
+	if testing.Short() {
+		t.Skip("PostgreSQL integration test requires Docker")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	t.Cleanup(cancel)
-	admin, err := sql.Open("pgx", adminDSN)
+
+	password := rand.Text()
+	startup, cancelStartup := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancelStartup()
+	container, err := postgres.Run(startup, "postgres:17.6-bookworm",
+		postgres.WithDatabase("reader"),
+		postgres.WithUsername("postgres"),
+		postgres.WithPassword(password),
+		postgres.WithInitScripts(filepath.Join("..", "..", "docker", "init-db.sh")),
+		testcontainers.WithEnv(map[string]string{
+			"FEEDS_PASSWORD":    password,
+			"ARTICLES_PASSWORD": password,
+		}),
+		testcontainers.WithCmd("postgres", "-c", "shared_preload_libraries=pg_stat_statements"),
+		postgres.BasicWaitStrategies(),
+	)
+	testcontainers.CleanupContainer(t, container)
+	if err != nil {
+		t.Fatalf("start PostgreSQL: %v", err)
+	}
+	dsn, err := container.ConnectionString(startup, "sslmode=disable")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := admin.Close(); err != nil {
-			t.Errorf("close admin database: %v", err)
-		}
-	})
-	name := fmt.Sprintf("reader_test_%d", time.Now().UnixNano())
-	if _, err := admin.ExecContext(ctx, `CREATE DATABASE `+name); err != nil {
+	endpoint, err := url.Parse(dsn)
+	if err != nil {
 		t.Fatal(err)
 	}
-	var connections []*sql.DB
-	t.Cleanup(func() {
-		for _, db := range connections {
+
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	t.Cleanup(cancel)
+	connect = func(role string) *sql.DB {
+		t.Helper()
+		roleURL := *endpoint
+		roleURL.User = url.UserPassword(role, password)
+		db, err := sql.Open("pgx", roleURL.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
 			if err := db.Close(); err != nil {
 				t.Errorf("close database: %v", err)
 			}
-		}
-		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if _, err := admin.ExecContext(cleanup, `DROP DATABASE `+name+` WITH (FORCE)`); err != nil {
-			t.Errorf("cleanup: %v", err)
-		}
-	})
-	connect = func(dsn string) *sql.DB {
-		t.Helper()
-		u, err := url.Parse(dsn)
-		if err != nil {
-			t.Fatal(err)
-		}
-		u.Path = "/" + name
-		db, err := sql.Open("pgx", u.String())
-		if err != nil {
-			t.Fatal(err)
-		}
-		connections = append(connections, db)
+		})
 		return db
 	}
-	owner = connect(adminDSN)
+	owner = connect("postgres")
 	if err := migrations.Run(ctx, owner); err != nil {
 		t.Fatal(err)
 	}
-	fdb = connect(os.Getenv("FEEDS_DATABASE_URL"))
-	adb = connect(os.Getenv("ARTICLES_DATABASE_URL"))
+	fdb = connect(feedsRole)
+	adb = connect(articlesRole)
 	return ctx, owner, fdb, adb, connect
 }
 
@@ -228,7 +238,7 @@ func TestPrototypeIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 			// A fresh store / connection sees the persisted due time, as after a restart.
-			restarted := feedpostgres.New(connect(os.Getenv("FEEDS_DATABASE_URL")))
+			restarted := feedpostgres.New(connect(feedsRole))
 			recorded, err := restarted.List(ctx)
 			if err != nil {
 				t.Fatal(err)
@@ -296,7 +306,7 @@ func TestPrototypeIntegration(t *testing.T) {
 		}
 	})
 	t.Run("cross-process refresh lock", func(t *testing.T) {
-		other := feedpostgres.New(connect(os.Getenv("FEEDS_DATABASE_URL")))
+		other := feedpostgres.New(connect(feedsRole))
 		canceled, cancelLock := context.WithCancel(ctx)
 		defer cancelLock()
 		callbackErr := errors.New("fetch failed")
@@ -614,7 +624,7 @@ func TestPrototypeIntegration(t *testing.T) {
 			t.Fatalf("queued article: %v %v", matching, err)
 		}
 		queuedID := matching.Items[0].ID
-		freshStore := articlepostgres.New(connect(os.Getenv("ARTICLES_DATABASE_URL")))
+		freshStore := articlepostgres.New(connect(articlesRole))
 		if _, err := as.MarkRead(ctx, []int64{queuedID}); err != nil {
 			t.Fatal(err)
 		}
