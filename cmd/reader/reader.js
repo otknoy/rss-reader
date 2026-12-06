@@ -21,16 +21,38 @@
     updateSidebarToggle();
   }
 
+  function restoreSidebarFromURL() {
+    const state = new URL(location.href).searchParams.get("sidebar");
+    desktopSidebarExpanded = state !== "closed";
+    mobileSidebarExpanded = state === "open";
+    updateSidebarToggle();
+  }
+
+  function sidebarURL(raw) {
+    const url = new URL(raw, location.href);
+    const expanded = mobileLayout.matches ? mobileSidebarExpanded : desktopSidebarExpanded;
+    url.searchParams.set("sidebar", expanded ? "open" : "closed");
+    return url;
+  }
+
+  function changeSidebarExpanded(expanded) {
+    setSidebarExpanded(expanded);
+    history.replaceState(history.state, "", sidebarURL(location.href));
+  }
+
   sidebarToggle.addEventListener("click", () => {
     const expanded = sidebarToggle.getAttribute("aria-expanded") !== "true";
-    setSidebarExpanded(expanded);
+    changeSidebarExpanded(expanded);
     if (mobileLayout.matches) {
       const focusTarget = expanded ? document.getElementById("sidebar-controls") : sidebarToggle;
       focusTarget.focus({ preventScroll: true });
     }
   });
-  mobileLayout.addEventListener("change", updateSidebarToggle);
-  updateSidebarToggle();
+  mobileLayout.addEventListener("change", () => {
+    updateSidebarToggle();
+    history.replaceState(history.state, "", sidebarURL(location.href));
+  });
+  restoreSidebarFromURL();
   sidebarToggle.hidden = false;
 
   const bulkReadCursor = Symbol("bulkRead");
@@ -40,7 +62,7 @@
 
   function contextKey(raw) {
     const url = new URL(raw, location.href);
-    for (const key of ["article", "message", "added", "existing", "skipped"]) url.searchParams.delete(key);
+    for (const key of ["article", "message", "added", "existing", "skipped", "sidebar"]) url.searchParams.delete(key);
     url.searchParams.sort();
     return url.searchParams.toString();
   }
@@ -61,6 +83,7 @@
   async function navigate(raw, options = {}) {
     const url = new URL(raw, location.href);
     if (url.origin !== location.origin) return;
+    url.searchParams.delete("sidebar");
     ++navigationGeneration;
     contentStatus.cancel();
     pending?.abort();
@@ -189,13 +212,19 @@
       }
 
       currentContext = nextContext;
-      if (options.history === "replace") history.replaceState({}, "", response.url);
-      else if (options.history !== "none") history.pushState({}, "", response.url);
-      if (!options.keepReaderScroll && !document.querySelector("dialog[open]")) {
-        if (mobileLayout.matches && mobileSidebarExpanded && (!sameContext || options.closeMobileNavigation)) {
+      const moveFocus = !options.keepReaderScroll && !document.querySelector("dialog[open]");
+      if (options.history !== "none") {
+        if (moveFocus && mobileLayout.matches && (!sameContext || options.closeMobileNavigation)) {
           setSidebarExpanded(false);
         }
-        (nextID ? nextReader : document.querySelector("#list-pane")).focus({ preventScroll: true });
+        const destination = sidebarURL(responseURL);
+        if (options.history === "replace") history.replaceState({}, "", destination);
+        else history.pushState({}, "", destination);
+      }
+      if (moveFocus) {
+        const focusTarget = nextID ? nextReader : mobileLayout.matches && mobileSidebarExpanded
+          ? document.getElementById("sidebar-controls") : document.querySelector("#list-pane");
+        focusTarget.focus({ preventScroll: true });
         if (mobileLayout.matches) {
           window.scrollTo(0, !nextID && sameContext && !options.closeMobileNavigation ? mobileListScroll : 0);
         }
@@ -351,7 +380,9 @@
       // A fragment-only change on the home page would skip the reload.
       const home = new URL("/", location.href);
       home.hash = `marked-read=${count}`;
-      if (location.pathname === "/" && !location.search) {
+      const current = new URL(location.href);
+      current.searchParams.delete("sidebar");
+      if (current.pathname === "/" && !current.search) {
         history.replaceState(history.state, "", home);
         location.reload();
       } else {
@@ -372,7 +403,7 @@
     if (!match) return;
     history.replaceState(history.state, "", "/");
     if (mobileLayout.matches) {
-      setSidebarExpanded(true);
+      changeSidebarExpanded(true);
       document.getElementById("sidebar-controls").focus({ preventScroll: true });
     }
     const toast = document.querySelector("#bulk-read-toast");
@@ -492,7 +523,8 @@
     document.querySelector(".shell").classList.add("has-detail");
     updateSelectedRows(id, url.pathname + url.search);
     setCursor(row, scrollToSelection);
-    history.pushState({}, "", url);
+    if (mobileLayout.matches) setSidebarExpanded(false);
+    history.pushState({}, "", sidebarURL(url));
     if (!document.querySelector("dialog[open]")) {
       reader.focus({ preventScroll: true });
       if (matchMedia("(max-width: 600px)").matches) window.scrollTo(0, 0);
@@ -681,7 +713,7 @@
       const close = document.querySelector(".reader-toolbar [data-workspace-link]");
       if (close && !await navigate(close.href)) return;
     }
-    setSidebarExpanded(true);
+    changeSidebarExpanded(true);
     document.querySelector(selector).focus();
   }
 
@@ -692,7 +724,7 @@
         sidebarToggle.getAttribute("aria-expanded") === "true" &&
         target?.closest(".sidebar") && !document.querySelector("dialog[open]")) {
       event.preventDefault();
-      setSidebarExpanded(false);
+      changeSidebarExpanded(false);
       sidebarToggle.focus({ preventScroll: true });
       return;
     }
@@ -894,7 +926,7 @@
 
   document.addEventListener("click", async (event) => {
     if (event.target.closest("[data-close-sidebar]")) {
-      setSidebarExpanded(false);
+      changeSidebarExpanded(false);
       sidebarToggle.focus({ preventScroll: true });
       return;
     }
@@ -975,7 +1007,10 @@
     }
   });
 
-  addEventListener("popstate", () => void navigate(location.href, { history: "none" }));
+  addEventListener("popstate", () => {
+    restoreSidebarFromURL();
+    void navigate(location.href, { history: "none" });
+  });
   setCursor(articleRows().find(row => row.dataset.articleId === keyboardCursorID));
   folders.restoreFolders(document.querySelector(".sidebar"));
   pagination.observeNextPage();
