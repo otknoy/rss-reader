@@ -7,52 +7,44 @@
   let mobileListScroll = 0;
   const mobileLayout = matchMedia("(max-width: 600px)");
   const sidebarToggle = document.querySelector(".sidebar-toggle");
-  let desktopSidebarExpanded = true;
-  let mobileSidebarExpanded = false;
 
-  function updateSidebarToggle() {
-    const expanded = mobileLayout.matches ? mobileSidebarExpanded : desktopSidebarExpanded;
-    sidebarToggle.setAttribute("aria-expanded", String(expanded));
+  function sidebarState() {
+    return new URL(location.href).searchParams.get("sidebar");
   }
 
-  function setSidebarExpanded(expanded) {
-    if (mobileLayout.matches) mobileSidebarExpanded = expanded;
-    else desktopSidebarExpanded = expanded;
-    updateSidebarToggle();
+  function sidebarExpanded() {
+    const state = sidebarState();
+    if (state === "open") return true;
+    if (state === "closed") return false;
+    return !mobileLayout.matches;
   }
 
-  function restoreSidebarFromURL() {
-    const state = new URL(location.href).searchParams.get("sidebar");
-    desktopSidebarExpanded = state !== "closed";
-    mobileSidebarExpanded = state === "open";
-    updateSidebarToggle();
+  function renderSidebar() {
+    sidebarToggle.setAttribute("aria-expanded", String(sidebarExpanded()));
   }
 
-  function sidebarURL(raw) {
+  function sidebarURL(raw, state = sidebarState()) {
     const url = new URL(raw, location.href);
-    const expanded = mobileLayout.matches ? mobileSidebarExpanded : desktopSidebarExpanded;
-    url.searchParams.set("sidebar", expanded ? "open" : "closed");
+    if (state === "open" || state === "closed") url.searchParams.set("sidebar", state);
+    else url.searchParams.delete("sidebar");
     return url;
   }
 
   function changeSidebarExpanded(expanded) {
-    setSidebarExpanded(expanded);
-    history.replaceState(history.state, "", sidebarURL(location.href));
+    history.replaceState(history.state, "", sidebarURL(location.href, expanded ? "open" : "closed"));
+    renderSidebar();
   }
 
   sidebarToggle.addEventListener("click", () => {
-    const expanded = sidebarToggle.getAttribute("aria-expanded") !== "true";
+    const expanded = !sidebarExpanded();
     changeSidebarExpanded(expanded);
     if (mobileLayout.matches) {
       const focusTarget = expanded ? document.getElementById("sidebar-controls") : sidebarToggle;
       focusTarget.focus({ preventScroll: true });
     }
   });
-  mobileLayout.addEventListener("change", () => {
-    updateSidebarToggle();
-    history.replaceState(history.state, "", sidebarURL(location.href));
-  });
-  restoreSidebarFromURL();
+  mobileLayout.addEventListener("change", renderSidebar);
+  renderSidebar();
   sidebarToggle.hidden = false;
 
   const bulkReadCursor = Symbol("bulkRead");
@@ -214,15 +206,14 @@
       currentContext = nextContext;
       const moveFocus = !options.keepReaderScroll && !document.querySelector("dialog[open]");
       if (options.history !== "none") {
-        if (moveFocus && mobileLayout.matches && (!sameContext || options.closeMobileNavigation)) {
-          setSidebarExpanded(false);
-        }
-        const destination = sidebarURL(responseURL);
+        const closeSidebar = moveFocus && mobileLayout.matches && (!sameContext || options.closeMobileNavigation);
+        const destination = sidebarURL(responseURL, closeSidebar ? "closed" : sidebarState());
         if (options.history === "replace") history.replaceState({}, "", destination);
         else history.pushState({}, "", destination);
+        renderSidebar();
       }
       if (moveFocus) {
-        const focusTarget = nextID ? nextReader : mobileLayout.matches && mobileSidebarExpanded
+        const focusTarget = nextID ? nextReader : mobileLayout.matches && sidebarExpanded()
           ? document.getElementById("sidebar-controls") : document.querySelector("#list-pane");
         focusTarget.focus({ preventScroll: true });
         if (mobileLayout.matches) {
@@ -523,8 +514,8 @@
     document.querySelector(".shell").classList.add("has-detail");
     updateSelectedRows(id, url.pathname + url.search);
     setCursor(row, scrollToSelection);
-    if (mobileLayout.matches) setSidebarExpanded(false);
-    history.pushState({}, "", sidebarURL(url));
+    history.pushState({}, "", sidebarURL(url, mobileLayout.matches ? "closed" : sidebarState()));
+    renderSidebar();
     if (!document.querySelector("dialog[open]")) {
       reader.focus({ preventScroll: true });
       if (matchMedia("(max-width: 600px)").matches) window.scrollTo(0, 0);
@@ -721,7 +712,7 @@
     const target = event.target instanceof Element ? event.target : document.activeElement;
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape" && mobileLayout.matches &&
-        sidebarToggle.getAttribute("aria-expanded") === "true" &&
+        sidebarExpanded() &&
         target?.closest(".sidebar") && !document.querySelector("dialog[open]")) {
       event.preventDefault();
       changeSidebarExpanded(false);
@@ -1008,7 +999,7 @@
   });
 
   addEventListener("popstate", () => {
-    restoreSidebarFromURL();
+    renderSidebar();
     void navigate(location.href, { history: "none" });
   });
   setCursor(articleRows().find(row => row.dataset.articleId === keyboardCursorID));
