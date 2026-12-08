@@ -412,39 +412,25 @@
     scroller.scrollBy(0, -Math.ceil(overlap));
   }
 
-  function scrollToCursor(rows, index) {
-    const row = rows[index];
+  function scrollToCursor(row) {
     const pane = row.closest("#list-pane");
     if (pane.clientHeight === 0) return;
-    if (mobileLayout.matches) {
-      revealListItem(row);
-      return;
+
+    const header = pane.querySelector(".list-header");
+    const spaceBelowHeader = pane.clientHeight - header.offsetHeight;
+    const center = header.getBoundingClientRect().bottom + spaceBelowHeader / 2;
+    const target = pane.scrollTop + row.getBoundingClientRect().top - center;
+    if (target > pane.scrollHeight - pane.clientHeight) {
+      // Leave enough room to align even the last article at the center.
+      const spaceBelowRow = spaceBelowHeader / 2 - row.offsetHeight;
+      const padding = parseFloat(getComputedStyle(pane).paddingBottom);
+      pane.style.paddingBottom = `${Math.max(padding, spaceBelowRow + 1)}px`;
     }
 
-    const paneTop = pane.getBoundingClientRect().top + pane.clientTop;
-    const top = pane.querySelector(".list-header").getBoundingClientRect().bottom;
-    const bottom = paneTop + pane.clientHeight;
-    // Keep five titles on either side when the list pane has enough room.
-    const start = Math.max(0, index - 5);
-    const titles = rows.slice(start, index + 6).map(item => item.querySelector("h2").getBoundingClientRect());
-    const current = index - start;
-
-    let first = 0;
-    let last = titles.length - 1;
-    while (titles[last].bottom - titles[first].top > bottom - top && first < last) {
-      if (current - first > last - current) first++;
-      else last--;
-    }
-
-    let offset = 0;
-    if (titles[first].top < top) offset = Math.floor(titles[first].top - top);
-    else if (titles[last].bottom > bottom) offset = Math.ceil(titles[last].bottom - bottom);
-    if (offset) {
-      pane.scrollBy({
-        top: offset,
-        behavior: "instant",
-      });
-    }
+    pane.scrollTo({
+      top: target,
+      behavior: "instant",
+    });
   }
 
   function setCursor(item, scroll = false) {
@@ -461,7 +447,7 @@
     if (scroll && onBulkRead) {
       bulkRead.focus({ preventScroll: true });
       revealListItem(bulkRead);
-    } else if (scroll && item) scrollToCursor(rows, rows.indexOf(item));
+    } else if (scroll && item) scrollToCursor(item);
 
     const status = document.querySelector("#keyboard-status");
     if (status && previous !== keyboardCursorID) {
