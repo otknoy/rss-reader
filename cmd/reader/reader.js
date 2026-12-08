@@ -901,7 +901,29 @@
     }
   }, true);
 
+  function managerBackdrop(event) {
+    const manager = event.target;
+    if (!manager.matches?.(".subscription-manager[open]")) return null;
+    const { left, right, top, bottom } = manager.getBoundingClientRect();
+    if (event.clientX < left || event.clientX >= right ||
+        event.clientY < top || event.clientY >= bottom) return manager;
+    return null;
+  }
+
+  let pressedManagerBackdrop;
+  document.addEventListener("pointerdown", event => {
+    if (event.isPrimary) {
+      pressedManagerBackdrop = event.button === 0 ? managerBackdrop(event) : null;
+    }
+  });
+
   document.addEventListener("click", async (event) => {
+    const backdrop = pressedManagerBackdrop;
+    pressedManagerBackdrop = null;
+    if (backdrop && event.detail > 0 && managerBackdrop(event) === backdrop) {
+      backdrop.close();
+      return;
+    }
     if (event.target.closest("[data-close-sidebar]")) {
       changeSidebarExpanded(false);
       sidebarToggle.focus({ preventScroll: true });
