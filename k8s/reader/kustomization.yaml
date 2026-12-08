@@ -5,4 +5,4 @@ resources:
   - fetch.yaml
 images:
   - name: ghcr.io/otknoy/rss-reader
-    newTag: "20261206134142"
+    newTag: "20261208130757"
