@@ -30,6 +30,9 @@ var pageHTML string
 //go:embed reader.js
 var readerJS string
 
+//go:embed database.css
+var databaseCSS []byte
+
 //go:embed pwa/manifest.webmanifest
 var webManifest []byte
 
@@ -120,6 +123,7 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("GET /{$}", a.index)
 	mux.HandleFunc("GET /admin/database", a.database)
 	mux.HandleFunc("GET /assets/reader.js", staticAsset("text/javascript; charset=utf-8", []byte(readerJS)))
+	mux.HandleFunc("GET /assets/database.css", staticAsset("text/css; charset=utf-8", databaseCSS))
 	mux.HandleFunc("GET /manifest.webmanifest", staticAsset("application/manifest+json", webManifest))
 	mux.HandleFunc("GET /assets/pwa/icon-180.png", staticAsset("image/png", touchIcon))
 	mux.HandleFunc("GET /assets/pwa/icon-192.png", staticAsset("image/png", appIcon192))
@@ -154,7 +158,7 @@ func (a *application) routes() http.Handler {
 	protected := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; manifest-src 'self'; img-src https: http:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; manifest-src 'self'; img-src https: http:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
 		limit := int64(256 << 10)

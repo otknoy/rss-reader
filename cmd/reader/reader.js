@@ -901,26 +901,62 @@
     }
   }, true);
 
-  function managerBackdrop(event) {
-    const manager = event.target;
-    if (!manager.matches?.(".subscription-manager[open]")) return null;
-    const { left, right, top, bottom } = manager.getBoundingClientRect();
+  const databaseManager = document.querySelector("#database-manager");
+  const databaseContent = databaseManager.querySelector("[data-database-content]");
+  let databaseRequest;
+
+  async function loadDatabasePage(url) {
+    databaseRequest?.abort();
+    const request = new AbortController();
+    databaseRequest = request;
+    if (databaseContent.contains(document.activeElement)) databaseContent.focus();
+    databaseContent.textContent = "読み込み中…";
+    try {
+      const response = await fetch(url, { signal: request.signal });
+      if (!response.ok) throw new Error();
+      const html = await response.text();
+      if (request.signal.aborted) return;
+      const page = new DOMParser().parseFromString(html, "text/html");
+      const content = page.querySelector(".database-content");
+      if (!content) throw new Error();
+      content.querySelector("[data-database-back]")?.remove();
+      for (const link of content.querySelectorAll("a[href]")) {
+        link.href = new URL(link.getAttribute("href"), response.url).href;
+      }
+      databaseContent.replaceChildren(...content.childNodes);
+      databaseContent.scrollTop = 0;
+    } catch {
+      if (!request.signal.aborted) databaseContent.textContent = "DB管理を読み込めませんでした。";
+    }
+  }
+
+  databaseManager.addEventListener("close", () => {
+    if (databaseManager.open) return;
+    databaseRequest?.abort();
+    databaseContent.replaceChildren();
+    document.querySelector("[data-manage-database]")?.focus();
+  });
+
+  function dialogBackdrop(event) {
+    const dialog = event.target;
+    if (!dialog.matches?.("dialog[open][data-close-on-backdrop]")) return null;
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
     if (event.clientX < left || event.clientX >= right ||
-        event.clientY < top || event.clientY >= bottom) return manager;
+        event.clientY < top || event.clientY >= bottom) return dialog;
     return null;
   }
 
-  let pressedManagerBackdrop;
+  let pressedDialogBackdrop;
   document.addEventListener("pointerdown", event => {
     if (event.isPrimary) {
-      pressedManagerBackdrop = event.button === 0 ? managerBackdrop(event) : null;
+      pressedDialogBackdrop = event.button === 0 ? dialogBackdrop(event) : null;
     }
   });
 
   document.addEventListener("click", async (event) => {
-    const backdrop = pressedManagerBackdrop;
-    pressedManagerBackdrop = null;
-    if (backdrop && event.detail > 0 && managerBackdrop(event) === backdrop) {
+    const backdrop = pressedDialogBackdrop;
+    pressedDialogBackdrop = null;
+    if (backdrop && event.detail > 0 && dialogBackdrop(event) === backdrop) {
       backdrop.close();
       return;
     }
@@ -954,6 +990,13 @@
       const manager = managerButton.closest(".sidebar").querySelector(".subscription-manager");
       if (managerButton.hasAttribute("data-manage-feeds")) manager.showModal();
       else manager.close();
+      return;
+    }
+    const databaseLink = event.target.closest("a[data-manage-database], [data-database-content] a[href]");
+    if (databaseLink && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      if (!databaseManager.open) databaseManager.showModal();
+      await loadDatabasePage(databaseLink.href);
       return;
     }
     const row = event.target.closest("[data-article-id]");

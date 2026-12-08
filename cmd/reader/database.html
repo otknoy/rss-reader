@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DB管理 | RSS Reader</title>
+<link rel="stylesheet" href="/assets/database.css">
 <style>
   :root { color-scheme: dark; }
   body {
@@ -17,45 +18,11 @@
     margin: auto;
     padding: 20px;
   }
-  a { color: #a5c7b0; }
-  nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-block: 16px;
-  }
-  nav a {
-    padding: 4px 10px;
-    border: 1px solid #555d60;
-    border-radius: 6px;
-    text-decoration: none;
-  }
-  nav a[aria-current] { background: #272d29; border-color: #a5c7b0; }
-  .table-scroll { overflow-x: auto; margin-block: 16px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td {
-    border: 1px solid #34383d;
-    padding: 6px 10px;
-    text-align: left;
-    vertical-align: top;
-  }
-  th { background: #1c1f22; white-space: nowrap; }
-  tbody tr:nth-child(even) td { background: #181b1e; }
-  td code {
-    display: block;
-    max-width: 34ch;
-    max-height: 8em;
-    overflow: auto;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .record td { width: 100%; }
-  .record td code { max-width: none; max-height: none; }
 </style>
 </head>
 <body>
-<main>
-  <a href="/">RSS Readerに戻る</a>
+<main class="database-content">
+  <a href="/" data-database-back>RSS Readerに戻る</a>
   <h1>DB管理</h1>
   <nav aria-label="テーブル">
     <a href="?table=subscriptions" {{if eq .Table "subscriptions"}}aria-current="page"{{end}}>購読</a>

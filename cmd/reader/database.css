@@ -1,0 +1,34 @@
+.database-content a { color: #a5c7b0; }
+.database-content nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 16px;
+}
+.database-content nav a {
+  padding: 4px 10px;
+  border: 1px solid #555d60;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.database-content nav a[aria-current] { background: #272d29; border-color: #a5c7b0; }
+.database-content .table-scroll { overflow-x: auto; margin-block: 16px; }
+.database-content table { width: 100%; border-collapse: collapse; }
+.database-content th, .database-content td {
+  border: 1px solid #34383d;
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.database-content th { background: #1c1f22; white-space: nowrap; }
+.database-content tbody tr:nth-child(even) td { background: #181b1e; }
+.database-content td code {
+  display: block;
+  max-width: 34ch;
+  max-height: 8em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.database-content .record td { width: 100%; }
+.database-content .record td code { max-width: none; max-height: none; }

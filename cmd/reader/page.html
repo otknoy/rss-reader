@@ -312,7 +312,7 @@ label {
 }
 .feeds > summary { width: fit-content; }
 .manage-feeds-button { margin-top: 8px; }
-.subscription-manager {
+.subscription-manager, .database-manager {
   width: min(1040px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
   padding: clamp(16px, 3vw, 28px);
@@ -321,7 +321,18 @@ label {
   background: var(--bg);
   color: var(--text);
 }
-.subscription-manager::backdrop { background: #0009; }
+.subscription-manager::backdrop, .database-manager::backdrop { background: #0009; }
+.database-manager {
+  width: min(1280px, calc(100% - 32px));
+  height: calc(100dvh - 32px);
+  overflow: hidden;
+}
+.database-manager[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.database-manager [data-database-content] { overflow: auto; }
 .subscription-manager h2, .subscription-manager h3 { margin: 0; overflow-wrap: anywhere; }
 .subscription-manager h2 { font-size: 20px; }
 .subscription-manager header { margin-bottom: 12px; }
@@ -729,6 +740,7 @@ header.list-header {
   .reader h1 { font-size: 22px; }
 }
 </style>
+<link rel="stylesheet" href="/assets/database.css">
 <script src="/assets/reader.js" defer blocking="render"></script>
 </head>
 <body>
@@ -794,8 +806,8 @@ header.list-header {
           {{end}}
         </details>
         <button type="button" class="manage-feeds-button" data-manage-feeds>購読を管理</button>
-        <a class="button manage-feeds-button" href="/admin/database">DB管理</a>
-        <dialog class="subscription-manager" aria-labelledby="manage-feeds-title">
+        <a class="button manage-feeds-button" href="/admin/database" data-manage-database aria-haspopup="dialog">DB管理</a>
+        <dialog class="subscription-manager" data-close-on-backdrop aria-labelledby="manage-feeds-title">
           <header>
             <h2 id="manage-feeds-title">購読を管理</h2>
             <button type="button" data-close-manager>閉じる</button>
@@ -925,6 +937,10 @@ header.list-header {
 {{template "reader-pane" .}}
 </main>
 </div>
+<dialog id="database-manager" class="database-manager" data-close-on-backdrop aria-label="DB管理">
+  <form method="dialog"><button autofocus>閉じる</button></form>
+  <div class="database-content" data-database-content tabindex="-1"></div>
+</dialog>
 <dialog id="shortcuts-dialog" class="shortcuts-dialog" aria-labelledby="shortcuts-title">
   <header>
     <h2 id="shortcuts-title">キーボードショートカット</h2>
