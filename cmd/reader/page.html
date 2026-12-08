@@ -785,7 +785,7 @@ header.list-header {
               </summary>
               {{range index $.FeedsByFolder .ID}}
                 <div class="feed">
-                  <a data-workspace-link draggable="true" data-feed-drag="{{.ID}}"
+                  <a data-workspace-link data-sidebar-scope draggable="true" data-feed-drag="{{.ID}}"
                      href="/?feed={{.ID}}{{if $.Filter}}&amp;view={{$.Filter}}{{end}}{{if $.NewestFirst}}&amp;sort=newest{{end}}" {{if eq $.FeedID .ID}}aria-current="page"{{end}}><span>{{.Title}}</span>{{template "unread-badge" (index $.FeedUnread .ID)}}</a>
                 </div>
               {{end}}
@@ -800,7 +800,7 @@ header.list-header {
           </summary>
           {{range index .FeedsByFolder 0}}
             <div class="feed">
-              <a data-workspace-link draggable="true" data-feed-drag="{{.ID}}"
+              <a data-workspace-link data-sidebar-scope draggable="true" data-feed-drag="{{.ID}}"
                  href="/?feed={{.ID}}{{if $.Filter}}&amp;view={{$.Filter}}{{end}}{{if $.NewestFirst}}&amp;sort=newest{{end}}" {{if eq $.FeedID .ID}}aria-current="page"{{end}}><span>{{.Title}}</span>{{template "unread-badge" (index $.FeedUnread .ID)}}</a>
             </div>
           {{end}}
@@ -952,7 +952,8 @@ header.list-header {
     <dt><kbd>Esc</kbd></dt><dd>ショートカット一覧を閉じる</dd>
     <dt><kbd>j</kbd> / <kbd>k</kbd></dt><dd>次・前の記事を開いて既読にする。末尾のボタンも選択できます</dd>
     <dt><kbd>Enter</kbd></dt><dd>選択中の「読み込んだ記事をすべて既読にする」を実行</dd>
-    <dt><kbd>Shift + j / k</kbd></dt><dd>検索範囲を切り替え</dd>
+    <dt><kbd>Shift + j / k</kbd></dt><dd>次・前のフォルダーや表示中のフィードを選ぶ</dd>
+    <dt><kbd>Enter</kbd></dt><dd>フォーカス中のフォルダーを開閉</dd>
     <dt><kbd>i</kbd></dt><dd>表示中の記事の元ページを別タブで開く</dd>
     <dt><kbd>f</kbd></dt><dd>お気に入りを切り替え</dd>
     <dt><kbd>r</kbd></dt><dd>トップページを読み込む</dd>

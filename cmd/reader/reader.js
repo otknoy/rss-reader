@@ -207,12 +207,18 @@
       const moveFocus = !options.keepReaderScroll && !document.querySelector("dialog[open]");
       if (options.history !== "none") {
         const closeSidebar = moveFocus && mobileLayout.matches && (!sameContext || options.closeMobileNavigation);
-        const destination = sidebarURL(responseURL, closeSidebar ? "closed" : sidebarState());
+        const sidebar = options.focusSidebarScope && !sidebarExpanded() ? "open" :
+          closeSidebar && !options.focusSidebarScope ? "closed" : sidebarState();
+        const destination = sidebarURL(responseURL, sidebar);
         if (options.history === "replace") history.replaceState({}, "", destination);
         else history.pushState({}, "", destination);
         renderSidebar();
       }
-      if (moveFocus) {
+      if (moveFocus && options.focusSidebarScope) {
+        const scope = document.querySelector(".feed-list [data-sidebar-scope][aria-current]");
+        scope?.focus({ preventScroll: true });
+        scope?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } else if (moveFocus) {
         const focusTarget = nextID ? nextReader : mobileLayout.matches && sidebarExpanded()
           ? document.getElementById("sidebar-controls") : document.querySelector("#list-pane");
         focusTarget.focus({ preventScroll: true });
@@ -638,18 +644,18 @@
 
   async function moveSidebarSelection(delta) {
     if (pageMovePending || favoritePending) return;
-    const sidebar = document.querySelector(".sidebar");
-    const links = [...sidebar.querySelectorAll("[data-sidebar-scope]")];
-    const index = links.findIndex(link => link.hasAttribute("aria-current"));
+    const list = document.querySelector(".feed-list");
+    const links = [...list.querySelectorAll("[data-sidebar-scope]")]
+      .filter(link => !link.matches("details:not([open]) .feed > a"));
+    const current = list.querySelector("[data-sidebar-scope][aria-current]");
+    const closedFolder = current?.closest("details:not([open])");
+    const index = links.indexOf(closedFolder?.querySelector("summary > a") || current);
     const next = index < 0 ? 0 : index + delta;
     if (!links[next]) return;
 
     pageMovePending = true;
     try {
-      if (await navigate(links[next].href) && !matchMedia("(max-width: 600px)").matches) {
-        document.querySelector(".sidebar [data-sidebar-scope][aria-current]")
-          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
+      await navigate(links[next].href, { focusSidebarScope: true });
     } finally {
       pageMovePending = false;
     }
@@ -706,7 +712,11 @@
       return;
     }
     if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') || document.querySelector("dialog[open]")) return;
-    if (!event.shiftKey && event.key === "Enter" && keyboardCursorID === bulkReadCursor) {
+    const folderLink = target?.closest("[data-sidebar-folder] > summary > a[data-sidebar-scope]");
+    if (!event.shiftKey && event.key === "Enter" && folderLink) {
+      event.preventDefault();
+      if (!event.repeat) folderLink.parentElement.click();
+    } else if (!event.shiftKey && event.key === "Enter" && keyboardCursorID === bulkReadCursor) {
       const button = document.querySelector("#list-pane [data-mark-loaded-read]");
       const control = target?.closest('button, summary, a, [role="button"]');
       if (!button?.getClientRects().length || (control && control !== button)) return;
