@@ -10,7 +10,7 @@
 
 ```sh
 kubectl apply -f k8s/postgres/namespace.yaml
-kubectl apply -f k8s/secrets/
+kubectl apply -k k8s/secrets
 kubectl -n rss-reader wait --for=create --timeout=120s \
   secret/postgres-credentials secret/postgres-exporter-credentials secret/ghcr-pull
 ```
@@ -30,26 +30,38 @@ kubectl -n rss-reader rollout status statefulset/postgres-19 --timeout=5m
 
 ### 4. PostgreSQLの監視
 
-PostgreSQLとスキーマの準備ができてから、監視用ロールのセットアップJobとexporterを適用する。
+PostgreSQLとスキーマの準備ができてから、監視用ロールのセットアップJobを実行し、完了後にexporterを適用する。
 
 ```sh
-kubectl apply -k k8s/postgres-exporter
+kubectl apply -k k8s/postgres-exporter/setup
 kubectl -n rss-reader wait --for=condition=complete --timeout=5m job/postgres-monitor-setup
+kubectl apply -k k8s/postgres-exporter
 kubectl -n rss-reader rollout status deployment/postgres-exporter --timeout=5m
 ```
 
 exporterは `postgres-exporter` Serviceの9187番ポートにメトリクスを公開する。Prometheus側でスクレイプ対象になっていることと、`pg_up` が `1` であることを確認する。
 
-## 通常リリース
+### 5. HTTPRoute
 
-`make publish` でイメージを発行し、`k8s/reader/kustomization.yaml` の `images.newTag` に発行したタグを設定する。差分を確認してから適用する。
+Cloudflare Gateway で公開する環境では、Gateway の準備後に HTTPRoute を適用する。
 
 ```sh
-kubectl diff -k k8s/reader
-kubectl apply -k k8s/reader
+kubectl apply -f k8s/rss-reader-httproute.yaml
 ```
 
-この適用対象はWebのServiceとDeployment、定期取得のCronJob。DBと監視は、それぞれの設定を変更したときに個別に適用する。
+## 通常リリース
+
+`k8s/kustomization.yaml` が本番の定常構成を束ねる。リリースの前後に `kubectl diff -k k8s` で全体を確認する。マイグレーションと監視ロール作成の Job は、必要な段階で実行する。
+
+`make publish` でイメージを発行し、`k8s/reader/kustomization.yaml` の `images.newTag` に発行したタグを設定する。全体の差分を確認し、Web と定期取得に適用する。
+
+```sh
+kubectl diff -k k8s
+kubectl apply -k k8s/reader
+kubectl diff -k k8s
+```
+
+DB や監視の差分は内容と停止影響を確認し、対象のディレクトリ単位で適用する。作業後に差分が残る場合は、対象と理由を記録する。
 
 ## スキーマ変更の適用
 
