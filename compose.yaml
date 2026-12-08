@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:17.6-bookworm
+    image: postgres:17.12-bookworm
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
     restart: unless-stopped
     environment:
@@ -67,7 +67,7 @@ services:
       retries: 3
 
   postgres-monitor-setup:
-    image: postgres:17.6-bookworm
+    image: postgres:17.12-bookworm
     entrypoint: ["/bin/sh", "/setup-postgres-monitor.sh"]
     environment:
       PGHOST: db
