@@ -442,7 +442,7 @@
     if (offset) {
       pane.scrollBy({
         top: offset,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        behavior: "instant",
       });
     }
   }
