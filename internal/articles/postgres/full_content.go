@@ -11,7 +11,7 @@ import (
 func (s *Store) SaveFullContent(ctx context.Context, id int64, content articles.FullContent) error {
 	result, err := s.db.ExecContext(ctx, `WITH saved AS (
 		UPDATE articles.entries SET
-			full_next_fetch_at=NULL,full_fetch_until=NULL,full_fetch_error='',
+			full_fetch_until=NULL,full_fetch_error='',
 			title=CASE WHEN title=url AND $5<>'' THEN $5 ELSE title END
 		WHERE id=$1 AND deleted_at IS NULL
 		RETURNING id
@@ -44,7 +44,7 @@ func (s *Store) ClaimFullContent(ctx context.Context, id int64, retry bool) (str
 // FailFullContent releases the lease and records the failure for display.
 func (s *Store) FailFullContent(ctx context.Context, id int64, fetchErr error) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE articles.entries SET full_fetch_until=NULL,
-		full_next_fetch_at=NULL, full_fetch_error=$2 WHERE id=$1`, id, fetchErr.Error())
+		full_fetch_error=$2 WHERE id=$1`, id, fetchErr.Error())
 	return err
 }
 

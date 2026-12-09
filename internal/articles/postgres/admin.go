@@ -13,7 +13,7 @@ func (s *Store) Inspect(ctx context.Context, id, limit, offset int64) ([]byte, e
 	}
 	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(jsonb_agg(t ORDER BY t.id DESC), '[]'::jsonb) FROM (
 		SELECT id, source_id, title, url, published_at, created_at, is_read, favorite, deleted_at,
-			first_opened_at, last_opened_at, full_next_fetch_at, full_fetch_until, full_fetch_error
+			first_opened_at, last_opened_at, full_fetch_until, full_fetch_error
 		FROM articles.entries ORDER BY id DESC LIMIT $1 OFFSET $2
 	) AS t`, limit, offset).Scan(&data)
 	return data, err
