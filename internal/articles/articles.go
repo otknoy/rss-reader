@@ -10,7 +10,7 @@ import (
 type Article struct {
 	ID, SourceID                                           int64
 	ExternalID, SourceName, URL, Title, BodyText, BodyHTML string
-	ThumbnailURL                                           string
+	ThumbnailURL, AuthorNames                              string
 	PublishedAt, LastOpenedAt                              time.Time
 	IsRead, Favorite                                       bool
 	FullBodyHTML, FullBodyText, FullSourceURL              string

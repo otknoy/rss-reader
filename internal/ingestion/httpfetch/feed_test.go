@@ -62,6 +62,30 @@ type transportFunc func(*http.Request) (*http.Response, error)
 
 func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+func TestAtomIconAndAuthors(t *testing.T) {
+	const fixture = `<feed xmlns="http://www.w3.org/2005/Atom">
+		<title>Feed</title><icon>/icon.png</icon><logo>/logo.png</logo>
+		<entry><title>Article</title><link href="/article"/>
+			<author><name>Alice</name></author>
+			<author><name>Bob</name></author>
+		</entry>
+	</feed>`
+	client := New()
+	client.http = &http.Client{Transport: transportFunc(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader(fixture)),
+			Request:    req,
+		}, nil
+	})}
+
+	result := client.FetchFeed(t.Context(), feeds.Subscription{URL: "https://example.com/feed"})
+	if result.Err != nil || result.IconURL != "https://example.com/icon.png" ||
+		len(result.Articles) != 1 || result.Articles[0].AuthorNames != "Alice, Bob" {
+		t.Fatalf("unexpected feed result: %+v", result)
+	}
+}
+
 func TestConditionalFetch(t *testing.T) {
 	fixture := `<rss version="2.0"><channel><title>TTL test</title><link>https://example.com</link><description>test</description><ttl>90</ttl><item><guid>1</guid><title>記事</title><link>https://example.com/one</link></item></channel></rss>`
 	previous := feeds.Subscription{

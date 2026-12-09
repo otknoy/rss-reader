@@ -230,6 +230,7 @@ func TestPrototypeIntegration(t *testing.T) {
 		}{{60, time.Hour}, {10, 30 * time.Minute}, {0, 30 * time.Minute}} {
 			metadata := feeds.FetchResult{
 				Title:        "scheduled",
+				IconURL:      "https://example.com/icon.png",
 				TTLMinutes:   tc.ttl,
 				ETag:         `"v1"`,
 				LastModified: "Mon, 16 Nov 2026 00:00:00 GMT",
@@ -272,6 +273,7 @@ func TestPrototypeIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 			if failed[0].LastError == "" ||
+				failed[0].IconURL != metadata.IconURL ||
 				!failed[0].LastSuccessAt.Equal(*f.LastSuccessAt) ||
 				failed[0].NextFetchAt.Sub(*failed[0].CheckedAt) != tc.delay {
 				t.Fatalf("failure lost schedule or success state: %+v", failed[0])
@@ -380,6 +382,14 @@ func TestPrototypeIntegration(t *testing.T) {
 	}
 	if before != afterSave {
 		t.Fatalf("unchanged article was rewritten: %s -> %s", before, afterSave)
+	}
+
+	article.AuthorNames = "Alice, Bob"
+	if err := as.Save(ctx, article); err != nil {
+		t.Fatal(err)
+	}
+	if updated, err := as.Get(ctx, articleID); err != nil || updated.AuthorNames != article.AuthorNames {
+		t.Fatalf("author names not updated: %+v %v", updated, err)
 	}
 
 	article.BodyText += " 訂正"

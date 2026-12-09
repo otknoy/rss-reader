@@ -75,7 +75,7 @@ type queryer interface {
 }
 
 func list(ctx context.Context, db queryer, dueOnly bool, id *int64) (out []feeds.Subscription, err error) {
-	query := `SELECT id, url, title, checked_at, last_error,
+	query := `SELECT id, url, title, icon_url, checked_at, last_error,
 		ttl_minutes, next_fetch_at, last_success_at, etag, last_modified, COALESCE(folder_id, 0)
 	FROM feeds.subscriptions
 	WHERE active AND (NOT $1 OR next_fetch_at IS NULL OR next_fetch_at <= now())`
@@ -96,6 +96,7 @@ func list(ctx context.Context, db queryer, dueOnly bool, id *int64) (out []feeds
 			&f.ID,
 			&f.URL,
 			&f.Title,
+			&f.IconURL,
 			&f.CheckedAt,
 			&f.LastError,
 			&f.TTLMinutes,
@@ -123,6 +124,7 @@ func (s *Store) Record(ctx context.Context, id int64, result feeds.FetchResult, 
 		checked_at = now(),
 		last_error = $2,
 		title = CASE WHEN $3 = '' THEN title ELSE $3 END,
+		icon_url = CASE WHEN $8 AND $9 <> '' THEN $9 ELSE icon_url END,
 		ttl_minutes = $4::bigint,
 		etag = $5,
 		last_modified = $6,
@@ -132,7 +134,7 @@ func (s *Store) Record(ctx context.Context, id int64, result feeds.FetchResult, 
 		last_success_at = CASE WHEN $8 THEN now() ELSE last_success_at END
 	WHERE id = $1`,
 		id, message, result.Title, result.TTLMinutes, result.ETag, result.LastModified,
-		interval.Seconds(), result.Err == nil,
+		interval.Seconds(), result.Err == nil, result.IconURL,
 	)
 	return err
 }

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/gofeed"
+	"github.com/mmcdole/gofeed/atom"
 	"github.com/mmcdole/gofeed/rss"
 	"golang.org/x/net/html"
 )
@@ -77,17 +78,20 @@ func (c *Client) FetchFeed(ctx context.Context, f feeds.Subscription) (result in
 		result.Err = err
 		return
 	}
-	return ingestion.FetchedFeed{
+	result.FetchResult = feeds.FetchResult{
 		Title:        parsed.Title,
+		IconURL:      parsed.IconURL,
 		TTLMinutes:   parsed.TTLMinutes,
 		ETag:         resp.Header.Get("ETag"),
 		LastModified: resp.Header.Get("Last-Modified"),
-		Articles:     parsed.Items,
 	}
+	result.Articles = parsed.Items
+	return
 }
 
 type parsedFeed struct {
 	Title      string
+	IconURL    string
 	Items      []articles.Article
 	TTLMinutes int64
 }
@@ -135,10 +139,15 @@ func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, err
 			body = item.Description
 		}
 		var thumbnailURL string
-		if item.Image != nil && strings.TrimSpace(item.Image.URL) != "" {
-			image, err := base.Parse(strings.TrimSpace(item.Image.URL))
-			if err == nil && feeds.ValidateURL(image.String()) == nil {
-				thumbnailURL = image.String()
+		if item.Image != nil {
+			thumbnailURL = feedImageURL(base, item.Image.URL)
+		}
+		var authors []string
+		for _, author := range item.Authors {
+			if author != nil {
+				if name := strings.TrimSpace(author.Name); name != "" {
+					authors = append(authors, name)
+				}
 			}
 		}
 		published := time.Time{}
@@ -155,6 +164,7 @@ func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, err
 			Title:        plainText(item.Title),
 			BodyHTML:     body,
 			ThumbnailURL: thumbnailURL,
+			AuthorNames:  strings.Join(authors, ", "),
 			BodyText:     plainText(body),
 			PublishedAt:  published,
 		})
@@ -163,7 +173,26 @@ func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, err
 	if original, ok := parsed.OriginalFeed().(*rss.Feed); ok {
 		ttl = parseTTL(original.TTL)
 	}
-	return parsedFeed{Title: title, Items: items, TTLMinutes: ttl}, nil
+	var iconURL string
+	if original, ok := parsed.OriginalFeed().(*atom.Feed); ok {
+		iconURL = feedImageURL(base, original.Icon)
+	}
+	if iconURL == "" && parsed.Image != nil {
+		iconURL = feedImageURL(base, parsed.Image.URL)
+	}
+	return parsedFeed{Title: title, IconURL: iconURL, Items: items, TTLMinutes: ttl}, nil
+}
+
+func feedImageURL(base *url.URL, raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	image, err := base.Parse(raw)
+	if err != nil || feeds.ValidateURL(image.String()) != nil {
+		return ""
+	}
+	return image.String()
 }
 
 // plainText extracts readable text without executing or rendering feed HTML.

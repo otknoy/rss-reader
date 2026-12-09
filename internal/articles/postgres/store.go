@@ -27,9 +27,9 @@ func (s *Store) Save(ctx context.Context, a articles.Article) error {
 	_, err = s.db.ExecContext(
 		ctx,
 		`INSERT INTO articles.entries (
-			source_id, external_id, source_name, url, title, body_text, body_html, published_at, thumbnail_url
+			source_id, external_id, source_name, url, title, body_text, body_html, published_at, thumbnail_url, author_names
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10, $11)
 		ON CONFLICT (source_id, external_id) DO UPDATE SET
 			source_name = EXCLUDED.source_name,
 			url = EXCLUDED.url,
@@ -37,10 +37,11 @@ func (s *Store) Save(ctx context.Context, a articles.Article) error {
 			body_text = EXCLUDED.body_text,
 			body_html = EXCLUDED.body_html,
 			thumbnail_url = EXCLUDED.thumbnail_url,
+			author_names = EXCLUDED.author_names,
 			published_at = CASE WHEN $9 THEN EXCLUDED.published_at ELSE entries.published_at END,
 			deleted_at = CASE WHEN EXCLUDED.source_id = 0 THEN NULL ELSE entries.deleted_at END
-		WHERE (entries.source_name, entries.url, entries.title, entries.body_text, entries.body_html, entries.thumbnail_url)
-			IS DISTINCT FROM (EXCLUDED.source_name, EXCLUDED.url, EXCLUDED.title, EXCLUDED.body_text, EXCLUDED.body_html, EXCLUDED.thumbnail_url)
+		WHERE (entries.source_name, entries.url, entries.title, entries.body_text, entries.body_html, entries.thumbnail_url, entries.author_names)
+			IS DISTINCT FROM (EXCLUDED.source_name, EXCLUDED.url, EXCLUDED.title, EXCLUDED.body_text, EXCLUDED.body_html, EXCLUDED.thumbnail_url, EXCLUDED.author_names)
 			OR ($9 AND entries.published_at IS DISTINCT FROM EXCLUDED.published_at)
 			OR (EXCLUDED.source_id = 0 AND entries.deleted_at IS NOT NULL)`,
 		a.SourceID,
@@ -53,12 +54,13 @@ func (s *Store) Save(ctx context.Context, a articles.Article) error {
 		a.PublishedAt,
 		hasPublished,
 		a.ThumbnailURL,
+		a.AuthorNames,
 	)
 	return err
 }
 
 const columns = `e.id,e.source_id,e.external_id,e.source_name,e.url,e.title,e.body_text,e.body_html,e.published_at,e.is_read,e.favorite,
- COALESCE(f.body_html,''),COALESCE(f.body_text,''),COALESCE(f.source_url,''),f.fetched_at,e.full_fetch_error`
+ COALESCE(f.body_html,''),COALESCE(f.body_text,''),COALESCE(f.source_url,''),f.fetched_at,e.full_fetch_error,e.author_names`
 const fullContentJoin = ` LEFT JOIN articles.full_contents f ON f.article_id=e.id`
 
 func scan(row interface{ Scan(...any) error }) (articles.Article, error) {
@@ -80,6 +82,7 @@ func scan(row interface{ Scan(...any) error }) (articles.Article, error) {
 		&a.FullSourceURL,
 		&a.FullFetchedAt,
 		&a.FullFetchError,
+		&a.AuthorNames,
 	)
 	return a, err
 }
