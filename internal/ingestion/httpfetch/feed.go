@@ -134,6 +134,13 @@ func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, err
 		if body == "" {
 			body = item.Description
 		}
+		var thumbnailURL string
+		if item.Image != nil && strings.TrimSpace(item.Image.URL) != "" {
+			image, err := base.Parse(strings.TrimSpace(item.Image.URL))
+			if err == nil && feeds.ValidateURL(image.String()) == nil {
+				thumbnailURL = image.String()
+			}
+		}
 		published := time.Time{}
 		if item.PublishedParsed != nil {
 			published = *item.PublishedParsed
@@ -141,14 +148,15 @@ func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, err
 			published = *item.UpdatedParsed
 		}
 		items = append(items, articles.Article{
-			SourceID:    f.ID,
-			SourceName:  title,
-			ExternalID:  key,
-			URL:         link,
-			Title:       plainText(item.Title),
-			BodyHTML:    body,
-			BodyText:    plainText(body),
-			PublishedAt: published,
+			SourceID:     f.ID,
+			SourceName:   title,
+			ExternalID:   key,
+			URL:          link,
+			Title:        plainText(item.Title),
+			BodyHTML:     body,
+			ThumbnailURL: thumbnailURL,
+			BodyText:     plainText(body),
+			PublishedAt:  published,
 		})
 	}
 	ttl := int64(0)

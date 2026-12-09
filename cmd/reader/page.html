@@ -266,6 +266,19 @@ summary { cursor: pointer; }
   gap: 8px;
 }
 .list-pane .article h2 { font-size: 14px; }
+.list-pane .article:has(.article-thumbnail) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+}
+.article-thumbnail {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 72px;
+  height: 54px;
+  border-radius: 4px;
+  object-fit: cover;
+}
 .sidebar .feeds { margin: 0; }
 .sidebar .feeds h2 {
   margin: 0 0 8px;
@@ -1042,6 +1055,9 @@ header.list-header {
 {{define "article-page"}}
   {{range .Result.Items}}
   <article class="article {{if .IsRead}}read{{end}} {{if $.Detail}}{{if eq $.Detail.ID .ID}}selected{{end}}{{end}}" data-article-id="{{.ID}}">
+    {{if .ThumbnailURL}}
+    <img class="article-thumbnail" src="{{.ThumbnailURL}}" alt="" width="72" height="54" loading="lazy" decoding="async">
+    {{end}}
     <h2><a href="{{articleURL $.ListURL .ID}}" data-workspace-link {{if $.Detail}}{{if eq $.Detail.ID .ID}}aria-current="true"{{end}}{{end}}>{{.Title}}</a></h2>
     <div class="article-bottom">
       <div class="meta"><span>{{.SourceName}}</span>{{if eq $.Filter "history"}}<time datetime="{{.LastOpenedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{date .LastOpenedAt}}</time>{{else}}<time datetime="{{.PublishedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{date .PublishedAt}}</time>{{end}}</div>

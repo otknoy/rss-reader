@@ -27,19 +27,20 @@ func (s *Store) Save(ctx context.Context, a articles.Article) error {
 	_, err = s.db.ExecContext(
 		ctx,
 		`INSERT INTO articles.entries (
-			source_id, external_id, source_name, url, title, body_text, body_html, published_at
+			source_id, external_id, source_name, url, title, body_text, body_html, published_at, thumbnail_url
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10)
 		ON CONFLICT (source_id, external_id) DO UPDATE SET
 			source_name = EXCLUDED.source_name,
 			url = EXCLUDED.url,
 			title = EXCLUDED.title,
 			body_text = EXCLUDED.body_text,
 			body_html = EXCLUDED.body_html,
+			thumbnail_url = EXCLUDED.thumbnail_url,
 			published_at = CASE WHEN $9 THEN EXCLUDED.published_at ELSE entries.published_at END,
 			deleted_at = CASE WHEN EXCLUDED.source_id = 0 THEN NULL ELSE entries.deleted_at END
-		WHERE (entries.source_name, entries.url, entries.title, entries.body_text, entries.body_html)
-			IS DISTINCT FROM (EXCLUDED.source_name, EXCLUDED.url, EXCLUDED.title, EXCLUDED.body_text, EXCLUDED.body_html)
+		WHERE (entries.source_name, entries.url, entries.title, entries.body_text, entries.body_html, entries.thumbnail_url)
+			IS DISTINCT FROM (EXCLUDED.source_name, EXCLUDED.url, EXCLUDED.title, EXCLUDED.body_text, EXCLUDED.body_html, EXCLUDED.thumbnail_url)
 			OR ($9 AND entries.published_at IS DISTINCT FROM EXCLUDED.published_at)
 			OR (EXCLUDED.source_id = 0 AND entries.deleted_at IS NOT NULL)`,
 		a.SourceID,
@@ -51,6 +52,7 @@ func (s *Store) Save(ctx context.Context, a articles.Article) error {
 		a.BodyHTML,
 		a.PublishedAt,
 		hasPublished,
+		a.ThumbnailURL,
 	)
 	return err
 }

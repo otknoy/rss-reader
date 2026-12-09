@@ -38,6 +38,26 @@ func TestFeedTTL(t *testing.T) {
 	}
 }
 
+func TestFeedThumbnail(t *testing.T) {
+	base := &url.URL{Scheme: "https", Host: "example.com", Path: "/rss/feed.xml"}
+	raw := `<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+		<title>Feed</title><link>https://example.com</link><description>Test</description>
+		<item><title>Photo</title><link>/photo</link><media:thumbnail url="../image.jpg"/></item>
+		<item><title>Invalid</title><link>/invalid</link><media:thumbnail url="javascript:alert(1)"/></item>
+		<item><title>No image</title><link>/text</link></item>
+	</channel></rss>`
+
+	parsed, err := parseFeed([]byte(raw), base, feeds.Subscription{})
+	if err != nil || len(parsed.Items) != 3 {
+		t.Fatalf("items=%v, err=%v", parsed.Items, err)
+	}
+	for i, want := range []string{"https://example.com/image.jpg", "", ""} {
+		if got := parsed.Items[i].ThumbnailURL; got != want {
+			t.Errorf("item %d thumbnail=%q, want %q", i, got, want)
+		}
+	}
+}
+
 type transportFunc func(*http.Request) (*http.Response, error)
 
 func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

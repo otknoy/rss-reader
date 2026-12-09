@@ -349,6 +349,7 @@ func TestPrototypeIntegration(t *testing.T) {
 		}
 	}
 	article.Title = "更新された記事"
+	article.ThumbnailURL = "https://example.com/photo.jpg"
 	if err := as.Save(ctx, article); err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +422,8 @@ func TestPrototypeIntegration(t *testing.T) {
 		return w
 	}
 	if w := request("GET", "/?q=日本語&view=all", nil); w.Code != 200 ||
-		!strings.Contains(w.Body.String(), "更新された記事") {
+		!strings.Contains(w.Body.String(), "更新された記事") ||
+		!strings.Contains(w.Body.String(), `class="article-thumbnail" src="https://example.com/photo.jpg"`) {
 		t.Fatalf("search HTTP: %d %s", w.Code, w.Body.String())
 	}
 	if w := request("GET", fmt.Sprintf("/articles/%d", articleID), nil); w.Code != 200 ||

@@ -12,7 +12,7 @@ import (
 
 const pageSize = 20
 
-const listColumns = `id,source_id,source_name,url,title,published_at,is_read,favorite`
+const listColumns = `id,source_id,source_name,url,title,published_at,is_read,favorite,thumbnail_url`
 
 // Search returns list metadata and the total number of matches. Get loads an article's body.
 func (s *Store) Search(ctx context.Context, q articles.Query) (r articles.Result, err error) {
@@ -132,6 +132,7 @@ func (s *Store) Search(ctx context.Context, q articles.Query) (r articles.Result
 			&a.PublishedAt,
 			&a.IsRead,
 			&a.Favorite,
+			&a.ThumbnailURL,
 		}
 		if history {
 			dest = append(dest, &a.LastOpenedAt)
