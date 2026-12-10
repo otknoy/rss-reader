@@ -1,6 +1,7 @@
 package httpfetch
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,13 +11,10 @@ import (
 	"rss-reader/internal/articles"
 	"rss-reader/internal/feeds"
 	"rss-reader/internal/ingestion"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/mmcdole/gofeed"
-	"github.com/mmcdole/gofeed/atom"
-	"github.com/mmcdole/gofeed/rss"
+	"github.com/mmcdole/gofeed/v2"
 	"golang.org/x/net/html"
 )
 
@@ -96,19 +94,8 @@ type parsedFeed struct {
 	TTLMinutes int64
 }
 
-// Invalid or unrepresentable TTLs fall back to the configured interval.
-func parseTTL(raw string) int64 {
-	minutes, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-	if err != nil || minutes <= 0 || minutes > int64((1<<63-1)/time.Minute) {
-		return 0
-	}
-	return minutes
-}
-
 func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, error) {
-	parser := gofeed.NewParser()
-	parser.KeepOriginalFeed = true
-	parsed, err := parser.ParseString(string(raw))
+	parsed, err := gofeed.Parse(bytes.NewReader(raw), gofeed.WithKeepSource())
 	if err != nil {
 		return parsedFeed{}, errors.New("RSS / Atomを解析できませんでした")
 	}
@@ -130,7 +117,7 @@ func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, err
 		if feeds.ValidateURL(link) != nil {
 			continue
 		}
-		key := item.GUID
+		key := item.ID
 		if key == "" {
 			key = link
 		}
@@ -138,23 +125,16 @@ func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, err
 		if body == "" {
 			body = item.Description
 		}
-		var thumbnailURL string
-		if item.Image != nil {
-			thumbnailURL = feedImageURL(base, item.Image.URL)
-		}
+		thumbnailURL := feedImageURL(base, item.Image.URL)
 		var authors []string
 		for _, author := range item.Authors {
-			if author != nil {
-				if name := strings.TrimSpace(author.Name); name != "" {
-					authors = append(authors, name)
-				}
+			if name := strings.TrimSpace(author.Name); name != "" {
+				authors = append(authors, name)
 			}
 		}
-		published := time.Time{}
-		if item.PublishedParsed != nil {
-			published = *item.PublishedParsed
-		} else if item.UpdatedParsed != nil {
-			published = *item.UpdatedParsed
+		published := item.Published
+		if published.IsZero() {
+			published = item.Updated
 		}
 		items = append(items, articles.Article{
 			SourceID:     f.ID,
@@ -169,15 +149,17 @@ func parseFeed(raw []byte, base *url.URL, f feeds.Subscription) (parsedFeed, err
 			PublishedAt:  published,
 		})
 	}
-	ttl := int64(0)
-	if original, ok := parsed.OriginalFeed().(*rss.Feed); ok {
-		ttl = parseTTL(original.TTL)
+	var ttl int64
+	if original, ok := parsed.RSS(); ok {
+		if minutes := int64(original.TTL); minutes > 0 && minutes <= int64((1<<63-1)/time.Minute) {
+			ttl = minutes
+		}
 	}
 	var iconURL string
-	if original, ok := parsed.OriginalFeed().(*atom.Feed); ok {
+	if original, ok := parsed.Atom(); ok {
 		iconURL = feedImageURL(base, original.Icon)
 	}
-	if iconURL == "" && parsed.Image != nil {
+	if iconURL == "" {
 		iconURL = feedImageURL(base, parsed.Image.URL)
 	}
 	return parsedFeed{Title: title, IconURL: iconURL, Items: items, TTLMinutes: ttl}, nil

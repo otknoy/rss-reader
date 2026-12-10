@@ -45,6 +45,7 @@ func TestParseFeeds(t *testing.T) {
 	for _, raw := range []string{
 		`<rss version="2.0"><channel><title>購読</title><link>https://example.com</link><description>test</description><item><guid>stable-id</guid><title>記事</title><link>/entry</link><description>&lt;p&gt;日本語検索&lt;/p&gt;</description></item></channel></rss>`,
 		`<feed xmlns="http://www.w3.org/2005/Atom"><title>購読</title><id>feed-id</id><entry><id>stable-id</id><title>記事</title><link href="/entry"/><content type="html">&lt;p&gt;日本語検索&lt;/p&gt;</content></entry></feed>`,
+		`{"version":"https://jsonfeed.org/version/1.1","title":"購読","items":[{"id":"stable-id","url":"/entry","title":"記事","content_text":"日本語検索"}]}`,
 	} {
 		parsed, err := parseFeed([]byte(raw), base, feeds.Subscription{ID: 7})
 		if err != nil {

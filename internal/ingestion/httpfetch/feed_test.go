@@ -139,3 +139,33 @@ func TestConditionalFetch(t *testing.T) {
 		})
 	}
 }
+
+func TestRSS10RelativeRDFAboutResolvesExternalID(t *testing.T) {
+	base := &url.URL{Scheme: "https", Host: "example.com", Path: "/feed"}
+	const raw = `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+		xmlns="http://purl.org/rss/1.0/" xml:base="https://example.com/ids/">
+		<channel rdf:about="https://example.com/feed">
+			<title>Feed</title><link>https://example.com/</link><description>Feed</description>
+			<items><rdf:Seq><rdf:li rdf:resource="post"/></rdf:Seq></items>
+		</channel>
+		<item rdf:about="post">
+			<title>Post</title><link>https://example.com/articles/post</link><description>Text</description>
+		</item>
+	</rdf:RDF>`
+
+	parsed, err := parseFeed([]byte(raw), base, feeds.Subscription{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Items) != 1 {
+		t.Fatalf("got %d items, want 1", len(parsed.Items))
+	}
+
+	item := parsed.Items[0]
+	if want := "https://example.com/articles/post"; item.URL != want {
+		t.Errorf("URL = %q, want %q", item.URL, want)
+	}
+	if want := "https://example.com/ids/post"; item.ExternalID != want {
+		t.Errorf("ExternalID = %q, want %q", item.ExternalID, want)
+	}
+}
