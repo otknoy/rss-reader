@@ -126,10 +126,10 @@ func (s *Store) SetState(ctx context.Context, id int64, kind string, value bool)
 	return affected(result, err)
 }
 
-// MarkRead marks the specified non-deleted articles as read and returns the number changed.
+// MarkRead marks the specified non-deleted, non-favorite articles as read.
 func (s *Store) MarkRead(ctx context.Context, ids []int64) (int64, error) {
 	result, err := s.db.ExecContext(ctx, `UPDATE articles.entries SET is_read=true
-		WHERE id=ANY($1::bigint[]) AND deleted_at IS NULL AND NOT is_read`, ids)
+		WHERE id=ANY($1::bigint[]) AND deleted_at IS NULL AND NOT is_read AND NOT favorite`, ids)
 	if err != nil {
 		return 0, err
 	}

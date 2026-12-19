@@ -243,6 +243,7 @@ type listPagination struct {
 	beforeAnchor  bool
 	historyBefore time.Time
 	publishedAt   time.Time
+	anchorRead    *bool
 }
 
 func parseListPagination(q url.Values, filter string, anchoredList bool) listPagination {
@@ -254,6 +255,11 @@ func parseListPagination(q url.Values, filter string, anchoredList bool) listPag
 		pagination.anchorID, _ = strconv.ParseInt(q.Get("after"), 10, 64)
 	case anchoredList:
 		pagination.publishedAt, _ = time.Parse(time.RFC3339Nano, q.Get("published_at"))
+		if filter == "favorites" {
+			if read, err := strconv.ParseBool(q.Get("anchor_read")); err == nil {
+				pagination.anchorRead = &read
+			}
+		}
 		pagination.anchorID, _ = strconv.ParseInt(q.Get("before"), 10, 64)
 		pagination.beforeAnchor = pagination.anchorID > 0
 		if !pagination.beforeAnchor {
@@ -267,6 +273,7 @@ func parseListPagination(q url.Values, filter string, anchoredList bool) listPag
 func paginationLinks(q url.Values, filter string, anchoredList bool, anchorID int64, result articles.Result) (string, string) {
 	prev, next := "", ""
 	q.Del("published_at")
+	q.Del("anchor_read")
 	switch {
 	case filter == "history":
 		q.Del("after")
@@ -288,17 +295,25 @@ func paginationLinks(q url.Values, filter string, anchoredList bool, anchorID in
 				first := result.Items[0]
 				q.Set("before", strconv.FormatInt(first.ID, 10))
 				q.Set("published_at", first.PublishedAt.UTC().Format(time.RFC3339Nano))
+				if filter == "favorites" {
+					q.Set("anchor_read", strconv.FormatBool(first.IsRead))
+				}
 				prev = "/?" + q.Encode()
 				q.Del("before")
 				q.Del("published_at")
+				q.Del("anchor_read")
 			}
 			if result.HasNext {
 				last := result.Items[len(result.Items)-1]
 				q.Set("after", strconv.FormatInt(last.ID, 10))
 				q.Set("published_at", last.PublishedAt.UTC().Format(time.RFC3339Nano))
+				if filter == "favorites" {
+					q.Set("anchor_read", strconv.FormatBool(last.IsRead))
+				}
 				next = "/?" + q.Encode()
 				q.Del("after")
 				q.Del("published_at")
+				q.Del("anchor_read")
 			}
 		} else if anchorID > 0 && result.Total > 0 {
 			// Concurrent changes can empty an anchored page. Offer the beginning of the list.
@@ -394,6 +409,7 @@ func (a *application) base(r *http.Request, articlePage bool) (view, error) {
 		BeforeAnchor:      pagination.beforeAnchor,
 		HistoryBefore:     pagination.historyBefore,
 		AnchorPublishedAt: pagination.publishedAt,
+		AnchorRead:        pagination.anchorRead,
 		ForwardOnly:       articlePage,
 	}, folderID)
 	if err != nil {

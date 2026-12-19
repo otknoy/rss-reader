@@ -13,6 +13,7 @@ type Query struct {
 	BeforeAnchor      bool
 	HistoryBefore     time.Time
 	AnchorPublishedAt time.Time
+	AnchorRead        *bool
 	ForwardOnly       bool // Omit totals and detect the next page with one extra row.
 }
 

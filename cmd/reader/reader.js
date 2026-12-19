@@ -123,6 +123,7 @@
             updateFavoriteButton(article, change.value === "true");
           }
         }
+        updateBulkReadAvailability(document.querySelector("[data-mark-loaded-read]"), articleRows());
         return;
       }
 
@@ -347,15 +348,20 @@
     return Array.from(document.querySelectorAll("#list-pane [data-article-id]"));
   }
 
+  function canBulkRead(row) {
+    return !row.classList.contains("read") &&
+      !row.querySelector('.star[aria-pressed="true"]');
+  }
+
   function updateBulkReadAvailability(button, rows) {
     if (!button) return;
-    const hasUnread = rows.some(row => !row.classList.contains("read"));
+    const hasUnread = rows.some(canBulkRead);
     button.setAttribute("aria-disabled", String(!hasUnread));
   }
 
   async function markLoadedRead(button) {
     if (pageMovePending || favoritePending || button.getAttribute("aria-disabled") === "true") return;
-    const ids = new Set(articleRows().filter(row => !row.classList.contains("read")).map(row => row.dataset.articleId));
+    const ids = new Set(articleRows().filter(canBulkRead).map(row => row.dataset.articleId));
     if (!ids.size) return;
     const status = button.parentElement.querySelector("[data-bulk-read-status]");
     const body = new URLSearchParams();

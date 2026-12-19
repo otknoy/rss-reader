@@ -1133,6 +1133,90 @@ func TestPrototypeIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("favorites prioritize unread across pages", func(t *testing.T) {
+		for i := 1; i <= 22; i++ {
+			title := fmt.Sprintf("favorite-order-%02d", i)
+			if err := as.Save(ctx, articles.Article{
+				Title: title, URL: "https://example.org/" + title,
+				PublishedAt: time.Date(2025, 1, i, 0, 0, 0, 0, time.UTC),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := owner.ExecContext(ctx, `UPDATE articles.entries SET favorite=true,
+			is_read = title IN ('favorite-order-01', 'favorite-order-22')
+			WHERE title LIKE 'favorite-order-%'`); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, newest := range []bool{false, true} {
+			query := articles.Query{Text: "favorite-order", View: "favorites", NewestFirst: newest}
+			first, err := as.Search(ctx, query)
+			if err != nil || len(first.Items) != 20 || !first.HasNext {
+				t.Fatalf("favorite first page = %+v, %v", first, err)
+			}
+			for i, item := range first.Items {
+				want := i + 2
+				if newest {
+					want = 21 - i
+				}
+				if item.IsRead || item.Title != fmt.Sprintf("favorite-order-%02d", want) {
+					t.Fatalf("unexpected favorite at %d: %+v", i, item)
+				}
+			}
+			boundary := first.Items[19]
+			query.AnchorID, query.AnchorPublishedAt, query.AnchorRead = boundary.ID, boundary.PublishedAt, &boundary.IsRead
+			last, err := as.Search(ctx, query)
+			if err != nil || len(last.Items) != 2 || last.HasNext {
+				t.Fatalf("favorite second page = %+v, %v", last, err)
+			}
+			wantFirst := "favorite-order-01"
+			if newest {
+				wantFirst = "favorite-order-22"
+			}
+			if !last.Items[0].IsRead || !last.Items[1].IsRead || last.Items[0].Title != wantFirst {
+				t.Fatalf("unexpected read favorites: %+v", last.Items)
+			}
+			query.AnchorID, query.AnchorPublishedAt, query.AnchorRead = last.Items[0].ID, last.Items[0].PublishedAt, &last.Items[0].IsRead
+			query.BeforeAnchor = true
+			previous, err := as.Search(ctx, query)
+			if err != nil || len(previous.Items) != 20 || previous.Items[0].ID != first.Items[0].ID {
+				t.Fatalf("favorite previous page = %+v, %v", previous, err)
+			}
+
+			path := "/?q=favorite-order&view=favorites"
+			if newest {
+				path += "&sort=newest"
+			}
+			w := request("GET", path, nil)
+			next := regexp.MustCompile(`data-next-articles href="([^"]+)"`).FindStringSubmatch(w.Body.String())
+			if w.Code != http.StatusOK || len(next) != 2 || !strings.Contains(next[1], "anchor_read=false") {
+				t.Fatalf("favorite next link missing read state: %d %v", w.Code, next)
+			}
+			if w := request("GET", strings.ReplaceAll(next[1], "&amp;", "&"), nil); w.Code != http.StatusOK ||
+				!strings.Contains(w.Body.String(), ">favorite-order-01</a>") ||
+				!strings.Contains(w.Body.String(), ">favorite-order-22</a>") {
+				t.Fatalf("favorite next page missing read articles: %d", w.Code)
+			}
+		}
+
+		unread, err := as.Search(ctx, articles.Query{Text: "favorite-order", View: "unread-favorites"})
+		if err != nil || len(unread.Items) != 20 {
+			t.Fatalf("unread favorites = %+v, %v", unread, err)
+		}
+		id := unread.Items[0].ID
+		if count, err := as.MarkRead(ctx, []int64{id}); err != nil || count != 0 {
+			t.Fatalf("bulk read changed favorite: %d, %v", count, err)
+		}
+		item, err := as.Get(ctx, id)
+		if err != nil || item.IsRead || !item.Favorite {
+			t.Fatalf("favorite after bulk read = %+v, %v", item, err)
+		}
+		if item, changed, err := as.Open(ctx, id); err != nil || !changed || !item.IsRead || !item.Favorite {
+			t.Fatalf("individually opened favorite = %+v, %v", item, err)
+		}
+	})
+
 	t.Run("bulk read leaves articles added after rendering unread", func(t *testing.T) {
 		const path = "/?q=bulk-read-snapshot&view=unread"
 		saveArticle := func(label string) {
