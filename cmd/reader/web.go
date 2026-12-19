@@ -91,6 +91,7 @@ type articleStore interface {
 	Inspect(context.Context, int64, int64, int64) ([]byte, error)
 	InspectFullContents(context.Context, int64, int64, int64) ([]byte, error)
 	InspectViews(context.Context, int64, int64) ([]byte, error)
+	InspectFavorites(context.Context, int64, int64) ([]byte, error)
 }
 
 type application struct {

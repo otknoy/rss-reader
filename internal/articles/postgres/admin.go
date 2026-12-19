@@ -12,7 +12,7 @@ func (s *Store) Inspect(ctx context.Context, id, limit, offset int64) ([]byte, e
 		return data, err
 	}
 	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(jsonb_agg(t ORDER BY t.id DESC), '[]'::jsonb) FROM (
-		SELECT id, source_id, title, url, published_at, created_at, is_read, favorite, deleted_at,
+		SELECT id, source_id, title, url, published_at, created_at, is_read, deleted_at,
 			first_opened_at, last_opened_at, full_fetch_until, full_fetch_error
 		FROM articles.entries ORDER BY id DESC LIMIT $1 OFFSET $2
 	) AS t`, limit, offset).Scan(&data)
@@ -41,5 +41,15 @@ func (s *Store) InspectViews(ctx context.Context, limit, offset int64) ([]byte, 
 		SELECT id, article_id, viewed_at FROM articles.article_views
 		ORDER BY viewed_at DESC, id DESC LIMIT $1 OFFSET $2
 	) AS v`, limit, offset).Scan(&data)
+	return data, err
+}
+
+// InspectFavorites lists favorite registrations from newest to oldest.
+func (s *Store) InspectFavorites(ctx context.Context, limit, offset int64) ([]byte, error) {
+	var data []byte
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(jsonb_agg(f ORDER BY f.added_at DESC, f.article_id DESC), '[]'::jsonb) FROM (
+		SELECT article_id, added_at FROM articles.favorites
+		ORDER BY added_at DESC, article_id DESC LIMIT $1 OFFSET $2
+	) AS f`, limit, offset).Scan(&data)
 	return data, err
 }

@@ -59,7 +59,8 @@ func (s *Store) Save(ctx context.Context, a articles.Article) error {
 	return err
 }
 
-const columns = `e.id,e.source_id,e.external_id,e.source_name,e.url,e.title,e.body_text,e.body_html,e.published_at,e.is_read,e.favorite,
+const columns = `e.id,e.source_id,e.external_id,e.source_name,e.url,e.title,e.body_text,e.body_html,e.published_at,e.is_read,
+ EXISTS (SELECT 1 FROM articles.favorites fav WHERE fav.article_id=e.id),
  COALESCE(f.body_html,''),COALESCE(f.body_text,''),COALESCE(f.source_url,''),f.fetched_at,e.full_fetch_error,e.author_names`
 const fullContentJoin = ` LEFT JOIN articles.full_contents f ON f.article_id=e.id`
 
@@ -94,46 +95,98 @@ func (s *Store) Get(ctx context.Context, id int64) (articles.Article, error) {
 
 // Open marks an article as read and reports whether that changed its state.
 func (s *Store) Open(ctx context.Context, id int64) (articles.Article, bool, error) {
-	article, err := scan(s.db.QueryRowContext(ctx, `WITH opened AS (
-		UPDATE articles.entries SET is_read=true
-		WHERE id=$1 AND deleted_at IS NULL AND NOT is_read RETURNING *
-	)
-	SELECT `+columns+` FROM opened e`+fullContentJoin, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		article, err = s.Get(ctx, id)
-		return article, false, err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return articles.Article{}, false, err
 	}
-	return article, err == nil, err
+	defer tx.Rollback()
+
+	result, err := tx.ExecContext(ctx, `UPDATE articles.entries SET is_read=true
+		WHERE id=$1 AND deleted_at IS NULL AND NOT is_read`, id)
+	if err != nil {
+		return articles.Article{}, false, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return articles.Article{}, false, err
+	}
+	article, err := scan(tx.QueryRowContext(ctx, `SELECT `+columns+` FROM articles.entries e`+fullContentJoin+
+		` WHERE e.id=$1 AND e.deleted_at IS NULL`, id))
+	if err != nil {
+		return articles.Article{}, false, err
+	}
+	return article, count > 0, tx.Commit()
 }
 
 // SetState updates the read or favorite state of an article.
 func (s *Store) SetState(ctx context.Context, id int64, kind string, value bool) error {
-	field := ""
 	switch kind {
-	case "read":
-		field = "is_read"
 	case "favorite":
-		field = "favorite"
+		return s.setFavorite(ctx, id, value)
+	case "read":
 	default:
 		return errors.New("unknown state")
 	}
 	result, err := s.db.ExecContext(
 		ctx,
-		`UPDATE articles.entries SET `+field+`= $2 WHERE id=$1 AND deleted_at IS NULL`,
+		`UPDATE articles.entries SET is_read=$2 WHERE id=$1 AND deleted_at IS NULL`,
 		id,
 		value,
 	)
 	return affected(result, err)
 }
 
+// setFavorite registers or removes a favorite for an existing article.
+func (s *Store) setFavorite(ctx context.Context, id int64, value bool) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	// Serialize favorite changes with bulk read and article deletion.
+	var lockedID int64
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM articles.entries
+		WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&lockedID); err != nil {
+		return err
+	}
+	if value {
+		_, err = tx.ExecContext(ctx, `INSERT INTO articles.favorites (article_id) VALUES ($1)
+			ON CONFLICT DO NOTHING`, id)
+	} else {
+		_, err = tx.ExecContext(ctx, `DELETE FROM articles.favorites WHERE article_id=$1`, id)
+	}
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // MarkRead marks the specified non-deleted, non-favorite articles as read.
 func (s *Store) MarkRead(ctx context.Context, ids []int64) (int64, error) {
-	result, err := s.db.ExecContext(ctx, `UPDATE articles.entries SET is_read=true
-		WHERE id=ANY($1::bigint[]) AND deleted_at IS NULL AND NOT is_read AND NOT favorite`, ids)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return result.RowsAffected()
+	defer tx.Rollback()
+
+	// Check favorites after acquiring entry locks so concurrent registrations
+	// are visible to the update.
+	if _, err := tx.ExecContext(ctx, `SELECT id FROM articles.entries
+		WHERE id=ANY($1::bigint[]) ORDER BY id FOR UPDATE`, ids); err != nil {
+		return 0, err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE articles.entries SET is_read=true
+		WHERE id=ANY($1::bigint[]) AND deleted_at IS NULL AND NOT is_read
+		AND NOT EXISTS (SELECT 1 FROM articles.favorites fav WHERE fav.article_id=entries.id)`, ids)
+	if err != nil {
+		return 0, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return count, tx.Commit()
 }
 
 func affected(result sql.Result, err error) error {

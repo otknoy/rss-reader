@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"rss-reader/internal/articles"
@@ -36,6 +37,11 @@ const (
 )
 
 func setupIntegrationDB(t *testing.T) (ctx context.Context, owner, fdb, adb *sql.DB, connect func(string) *sql.DB) {
+	t.Helper()
+	return setupIntegrationDBWithPreparation(t, nil)
+}
+
+func setupIntegrationDBWithPreparation(t *testing.T, prepare func(context.Context, *sql.DB)) (ctx context.Context, owner, fdb, adb *sql.DB, connect func(string) *sql.DB) {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("PostgreSQL integration test requires Docker")
@@ -87,6 +93,9 @@ func setupIntegrationDB(t *testing.T) (ctx context.Context, owner, fdb, adb *sql
 		return db
 	}
 	owner = connect("postgres")
+	if prepare != nil {
+		prepare(ctx, owner)
+	}
 	if err := migrations.Run(ctx, owner); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +112,7 @@ func TestDatabasePermissionsIntegration(t *testing.T) {
 	for _, tc := range []struct {
 		db    *sql.DB
 		table string
-	}{{fdb, "articles.entries"}, {adb, "feeds.subscriptions"}} {
+	}{{fdb, "articles.entries"}, {fdb, "articles.favorites"}, {adb, "feeds.subscriptions"}} {
 		_, err := tc.db.ExecContext(ctx, `SELECT * FROM `+tc.table)
 		var pgerr *pgconn.PgError
 		if !errors.As(err, &pgerr) || pgerr.Code != "42501" {
@@ -1143,8 +1152,9 @@ func TestPrototypeIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := owner.ExecContext(ctx, `UPDATE articles.entries SET favorite=true,
-			is_read = title IN ('favorite-order-01', 'favorite-order-22')
+		if _, err := owner.ExecContext(ctx, `INSERT INTO articles.favorites (article_id)
+			SELECT id FROM articles.entries WHERE title LIKE 'favorite-order-%';
+			UPDATE articles.entries SET is_read = title IN ('favorite-order-01', 'favorite-order-22')
 			WHERE title LIKE 'favorite-order-%'`); err != nil {
 			t.Fatal(err)
 		}
@@ -1263,4 +1273,76 @@ func TestPrototypeIntegration(t *testing.T) {
 			t.Fatalf("expected only the newly added article to remain unread: %d", after.Code)
 		}
 	})
+}
+
+func TestFavoritesMigrationIntegration(t *testing.T) {
+	ctx, _, _, adb, _ := setupIntegrationDBWithPreparation(t, func(ctx context.Context, owner *sql.DB) {
+		body, err := os.ReadFile(filepath.Join("..", "..", "migrations", "001_initial.sql"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := owner.ExecContext(ctx, string(body)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := owner.ExecContext(ctx, `CREATE TABLE public.schema_migrations (name text PRIMARY KEY);
+			INSERT INTO public.schema_migrations VALUES ('001_initial.sql');
+			INSERT INTO articles.entries (external_id, url, title, favorite) VALUES
+				('saved', 'https://example.com/saved', 'migration-saved', true),
+				('ordinary', 'https://example.com/ordinary', 'migration-ordinary', false)`); err != nil {
+			t.Fatal(err)
+		}
+	})
+	store := articlepostgres.New(adb)
+	result, err := store.Search(ctx, articles.Query{View: "favorites"})
+	if err != nil || len(result.Items) != 1 || result.Items[0].Title != "migration-saved" || !result.Items[0].Favorite {
+		t.Fatalf("backfilled favorites = %+v, %v", result, err)
+	}
+	id := result.Items[0].ID
+	check := func(want bool) {
+		t.Helper()
+		var current bool
+		if err := adb.QueryRowContext(ctx, `SELECT EXISTS (
+			SELECT 1 FROM articles.favorites WHERE article_id=$1)`, id).Scan(&current); err != nil {
+			t.Fatal(err)
+		}
+		item, err := store.Get(ctx, id)
+		if err != nil || current != want || item.Favorite != want {
+			t.Fatalf("favorite = current:%v item:%v, want %v, err %v", current, item.Favorite, want, err)
+		}
+	}
+	check(true)
+
+	var legacyColumn bool
+	if err := adb.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM information_schema.columns
+		WHERE table_schema='articles' AND table_name='entries' AND column_name='favorite'
+	)`).Scan(&legacyColumn); err != nil || legacyColumn {
+		t.Fatalf("legacy favorite column exists: %v, %v", legacyColumn, err)
+	}
+
+	// Register and remove favorites using only the new table.
+	for _, value := range []bool{false, true, true} {
+		if err := store.SetState(ctx, id, "favorite", value); err != nil {
+			t.Fatal(err)
+		}
+		check(value)
+	}
+	var addedAt time.Time
+	if err := adb.QueryRowContext(ctx, `SELECT added_at FROM articles.favorites WHERE article_id=$1`, id).Scan(&addedAt); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetState(ctx, id, "favorite", true); err != nil {
+		t.Fatal(err)
+	}
+	var after time.Time
+	if err := adb.QueryRowContext(ctx, `SELECT added_at FROM articles.favorites WHERE article_id=$1`, id).Scan(&after); err != nil || !after.Equal(addedAt) {
+		t.Fatalf("repeated registration changed added_at: %v, %v", after, err)
+	}
+	if n, err := store.MarkRead(ctx, []int64{id}); err != nil || n != 0 {
+		t.Fatalf("bulk read of favorite: %d, %v", n, err)
+	}
+	if item, changed, err := store.Open(ctx, id); err != nil || !changed || !item.Favorite || !item.IsRead {
+		t.Fatalf("opened favorite: %+v, %v, %v", item, changed, err)
+	}
+	check(true)
 }
