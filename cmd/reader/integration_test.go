@@ -1152,8 +1152,9 @@ func TestPrototypeIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := owner.ExecContext(ctx, `UPDATE articles.entries SET favorite=true,
-			is_read = title IN ('favorite-order-01', 'favorite-order-22')
+		if _, err := owner.ExecContext(ctx, `INSERT INTO articles.favorites (article_id)
+			SELECT id FROM articles.entries WHERE title LIKE 'favorite-order-%';
+			UPDATE articles.entries SET is_read = title IN ('favorite-order-01', 'favorite-order-22')
 			WHERE title LIKE 'favorite-order-%'`); err != nil {
 			t.Fatal(err)
 		}
@@ -1299,28 +1300,27 @@ func TestFavoritesMigrationIntegration(t *testing.T) {
 	id := result.Items[0].ID
 	check := func(want bool) {
 		t.Helper()
-		var legacy, current bool
-		if err := adb.QueryRowContext(ctx, `SELECT favorite, EXISTS (
-			SELECT 1 FROM articles.favorites WHERE article_id=entries.id)
-			FROM articles.entries WHERE id=$1`, id).Scan(&legacy, &current); err != nil {
+		var current bool
+		if err := adb.QueryRowContext(ctx, `SELECT EXISTS (
+			SELECT 1 FROM articles.favorites WHERE article_id=$1)`, id).Scan(&current); err != nil {
 			t.Fatal(err)
 		}
 		item, err := store.Get(ctx, id)
-		if err != nil || legacy != want || current != want || item.Favorite != want {
-			t.Fatalf("favorite = legacy:%v current:%v item:%v, want %v, err %v", legacy, current, item.Favorite, want, err)
+		if err != nil || current != want || item.Favorite != want {
+			t.Fatalf("favorite = current:%v item:%v, want %v, err %v", current, item.Favorite, want, err)
 		}
 	}
 	check(true)
 
-	// Old versions must be able to remove and restore favorites after migration.
-	for _, value := range []bool{false, true} {
-		if _, err := adb.ExecContext(ctx, `UPDATE articles.entries SET favorite=$2 WHERE id=$1`, id, value); err != nil {
-			t.Fatal(err)
-		}
-		check(value)
+	var legacyColumn bool
+	if err := adb.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM information_schema.columns
+		WHERE table_schema='articles' AND table_name='entries' AND column_name='favorite'
+	)`).Scan(&legacyColumn); err != nil || legacyColumn {
+		t.Fatalf("legacy favorite column exists: %v, %v", legacyColumn, err)
 	}
 
-	// New versions must leave the legacy state correct for a rollback.
+	// Register and remove favorites using only the new table.
 	for _, value := range []bool{false, true, true} {
 		if err := store.SetState(ctx, id, "favorite", value); err != nil {
 			t.Fatal(err)

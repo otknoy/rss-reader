@@ -136,7 +136,7 @@ func (s *Store) SetState(ctx context.Context, id int64, kind string, value bool)
 	return affected(result, err)
 }
 
-// setFavorite writes the new relation and maintains the legacy column for rollback.
+// setFavorite registers or removes a favorite for an existing article.
 func (s *Store) setFavorite(ctx context.Context, id int64, value bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -144,8 +144,7 @@ func (s *Store) setFavorite(ctx context.Context, id int64, value bool) error {
 	}
 	defer tx.Rollback()
 
-	// Older versions update the entry directly. Use the same row lock to
-	// serialize favorite changes from both versions.
+	// Serialize favorite changes with bulk read and article deletion.
 	var lockedID int64
 	if err := tx.QueryRowContext(ctx, `SELECT id FROM articles.entries
 		WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&lockedID); err != nil {
@@ -160,10 +159,6 @@ func (s *Store) setFavorite(ctx context.Context, id int64, value bool) error {
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE articles.entries SET favorite=$2
-		WHERE id=$1 AND favorite IS DISTINCT FROM $2`, id, value); err != nil {
-		return err
-	}
 	return tx.Commit()
 }
 
@@ -176,7 +171,7 @@ func (s *Store) MarkRead(ctx context.Context, ids []int64) (int64, error) {
 	defer tx.Rollback()
 
 	// Check favorites after acquiring entry locks so concurrent registrations
-	// are visible to the update, including registrations from older versions.
+	// are visible to the update.
 	if _, err := tx.ExecContext(ctx, `SELECT id FROM articles.entries
 		WHERE id=ANY($1::bigint[]) ORDER BY id FOR UPDATE`, ids); err != nil {
 		return 0, err
