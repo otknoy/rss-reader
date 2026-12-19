@@ -12,7 +12,8 @@ import (
 
 const pageSize = 20
 
-const listColumns = `id,source_id,source_name,url,title,published_at,is_read,favorite,thumbnail_url`
+const favoriteExists = `EXISTS (SELECT 1 FROM articles.favorites fav WHERE fav.article_id=entries.id)`
+const listColumns = `id,source_id,source_name,url,title,published_at,is_read,` + favoriteExists + `,thumbnail_url`
 
 // Search returns list metadata and the total number of matches. Get loads an article's body.
 func (s *Store) Search(ctx context.Context, q articles.Query) (r articles.Result, err error) {
@@ -37,8 +38,8 @@ func (s *Store) Search(ctx context.Context, q articles.Query) (r articles.Result
 			$3 = ''
 			OR ($3 = 'unread' AND NOT is_read)
 			OR ($3 = 'read' AND is_read)
-			OR ($3 = 'favorites' AND favorite)
-			OR ($3 = 'unread-favorites' AND NOT is_read AND favorite)
+			OR ($3 = 'favorites' AND ` + favoriteExists + `)
+			OR ($3 = 'unread-favorites' AND NOT is_read AND ` + favoriteExists + `)
 		)`
 	args := []any{pattern, q.FeedID, q.View, q.FeedIDs}
 

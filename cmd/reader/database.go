@@ -58,6 +58,8 @@ func (a *application) database(w http.ResponseWriter, r *http.Request) {
 		data, err = a.articles.InspectFullContents(r.Context(), id, pageSize+1, (number-1)*pageSize)
 	case "article_views":
 		data, err = a.articles.InspectViews(r.Context(), pageSize+1, (number-1)*pageSize)
+	case "favorites":
+		data, err = a.articles.InspectFavorites(r.Context(), pageSize+1, (number-1)*pageSize)
 	case "subscriptions", "folders", "closed_folders":
 		data, err = a.feeds.Inspect(r.Context(), table, pageSize+1, (number-1)*pageSize)
 	default:
@@ -83,7 +85,7 @@ func (a *application) database(w http.ResponseWriter, r *http.Request) {
 			Detail string
 		}
 	}{Table: table, QualifiedTable: "feeds." + table, Page: number, HasDetail: detailKey != ""}
-	if table == "entries" || table == "article_views" || table == "full_contents" {
+	if table == "entries" || table == "article_views" || table == "full_contents" || table == "favorites" {
 		model.QualifiedTable = "articles." + table
 	}
 	pageURL := func(n int64) string {
