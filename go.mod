@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	codeberg.org/readeck/go-readability/v2 v2.1.3
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/mmcdole/gofeed/v2 v2.0.1
 	github.com/testcontainers/testcontainers-go v0.45.0
