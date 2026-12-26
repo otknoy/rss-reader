@@ -63,6 +63,15 @@
     return root.querySelector(".reader[data-reading-id]")?.dataset.readingId || "";
   }
 
+  function updateReaderToolbar(pane) {
+    const toolbar = pane.querySelector(".reader-toolbar");
+    toolbar?.classList.toggle("is-compact", pane.scrollTop > 0);
+  }
+
+  document.addEventListener("scroll", (event) => {
+    if (event.target.id === "reader-pane") updateReaderToolbar(event.target);
+  }, { capture: true, passive: true });
+
   function showError(message) {
     document.querySelector(".workspace-error")?.remove();
     const notice = document.createElement("div");
@@ -182,8 +191,9 @@
       }
       if (oldID !== nextID) contentStatus.reset();
       oldReader.replaceWith(nextReader);
-      if (options.keepReaderScroll && oldID === nextID) nextReader.scrollTop = readerScroll;
       document.querySelector(".shell").classList.toggle("has-detail", Boolean(nextID));
+      if (options.keepReaderScroll && oldID === nextID) nextReader.scrollTop = readerScroll;
+      updateReaderToolbar(nextReader);
       const returnTo = nextList.querySelector('input[name="return_to"]')?.value ||
         responseURL.pathname + responseURL.search;
       updateSelectedRows(nextID, returnTo);

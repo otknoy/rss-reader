@@ -107,6 +107,9 @@ func TestWorkspaceIncludesListAndReader(t *testing.T) {
 		`data-article-id="42"`,
 		`aria-current="true"`,
 		`data-workspace-link`,
+		`class="reader-toolbar"`,
+		`aria-label="記事を閉じる">×</a>`,
+		`title="選択中の記事" data-original-link`,
 		`src="/assets/reader.js"`,
 		`rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"`,
 		`rel="apple-touch-icon" href="/assets/pwa/icon-180.png"`,
@@ -116,8 +119,8 @@ func TestWorkspaceIncludesListAndReader(t *testing.T) {
 			t.Errorf("missing %s", part)
 		}
 	}
-	if strings.Count(body, "選択中の記事") != 2 {
-		t.Fatal("list and selected article were not both rendered")
+	if strings.Count(body, "選択中の記事") != 3 {
+		t.Fatal("article title was not rendered in the list and reader")
 	}
 }
 
