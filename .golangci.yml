@@ -36,6 +36,7 @@ linters:
     - gosec
     - asasalint
     - containedctx
+    - nilnesserr
   settings:
     nolintlint:
       require-explanation: true
