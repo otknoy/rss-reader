@@ -51,24 +51,22 @@ func (s *Store) Search(ctx context.Context, q articles.Query) (r articles.Result
 	}
 
 	descending := q.NewestFirst != (q.AnchorID > 0 && q.BeforeAnchor)
-	order, compare := "published_at ASC, id ASC", ">"
+	direction, compare := " ASC", ">"
 	if descending {
-		order, compare = "published_at DESC, id DESC", "<"
+		direction, compare = " DESC", "<"
 	}
 	// Use a matching tuple for ordering and cursor comparisons. Reversing a
 	// page reverses every key, including the read-state group.
 	rank := ""
+	keys := []string{"published_at", "id"}
 	if q.View == "favorites" {
 		rank = "is_read"
 		if q.NewestFirst {
 			rank = "(NOT is_read)"
 		}
-		direction := " ASC, "
-		if descending {
-			direction = " DESC, "
-		}
-		order = rank + direction + order
+		keys = append([]string{rank}, keys...)
 	}
+	order := strings.Join(keys, direction+", ") + direction
 	offset := 0
 	limit := pageSize
 	switch {
@@ -85,14 +83,11 @@ func (s *Store) Search(ctx context.Context, q articles.Query) (r articles.Result
 		}
 		limit++
 	case q.AnchorID > 0:
-		keys := "published_at,id"
-		if rank != "" {
-			keys = rank + "," + keys
-		}
-		boundary := "(" + keys + ") " + compare
+		cursorColumns := strings.Join(keys, ",")
+		boundary := "(" + cursorColumns + ") " + compare
 		if q.AnchorPublishedAt.IsZero() {
 			// Older links carry only the boundary article ID.
-			boundary += " (SELECT " + keys + " FROM articles.entries WHERE id=$5)"
+			boundary += " (SELECT " + cursorColumns + " FROM articles.entries WHERE id=$5)"
 			args = append(args, q.AnchorID)
 		} else {
 			args = append(args, q.AnchorPublishedAt, q.AnchorID)
