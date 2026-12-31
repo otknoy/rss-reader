@@ -19,7 +19,7 @@ func TestReturnTo(t *testing.T) {
 		{"/\\evil.example/", "/"},
 		{"", "/"},
 	} {
-		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(url.Values{"return_to": {tc.in}}.Encode()))
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(url.Values{"return_to": {tc.in}}.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		if got := returnTo(r); got != tc.want {
 			t.Errorf("returnTo(%q)=%q, want %q", tc.in, got, tc.want)
@@ -29,7 +29,7 @@ func TestReturnTo(t *testing.T) {
 
 func TestCrossOriginMutationRejected(t *testing.T) {
 	app := &application{}
-	r := httptest.NewRequest(http.MethodPost, "http://reader.local/articles", strings.NewReader("url=https://example.com"))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "http://reader.local/articles", strings.NewReader("url=https://example.com"))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Header.Set("Origin", "https://evil.example")
 	w := httptest.NewRecorder()
@@ -127,7 +127,7 @@ func TestWorkspaceIncludesListAndReader(t *testing.T) {
 func TestWorkspaceScript(t *testing.T) {
 	app := &application{}
 	w := httptest.NewRecorder()
-	app.routes().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/assets/reader.js", nil))
+	app.routes().ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/reader.js", nil))
 	if w.Code != http.StatusOK ||
 		!strings.Contains(w.Header().Get("Content-Type"), "javascript") ||
 		!strings.Contains(w.Header().Get("Content-Security-Policy"), "script-src 'self'") {
@@ -138,7 +138,7 @@ func TestWorkspaceScript(t *testing.T) {
 func TestManualContentFetchRouteRemoved(t *testing.T) {
 	app := &application{}
 	w := httptest.NewRecorder()
-	app.routes().ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/articles/1/fetch-content", nil))
+	app.routes().ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/articles/1/fetch-content", nil))
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("manual extraction route still exists: %d", w.Code)
 	}
@@ -149,7 +149,7 @@ func TestPWAAssets(t *testing.T) {
 	get := func(path, contentType string) *httptest.ResponseRecorder {
 		t.Helper()
 		w := httptest.NewRecorder()
-		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		handler.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
 		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != contentType ||
 			w.Header().Get("Cache-Control") != "no-store" ||
 			!strings.Contains(w.Header().Get("Content-Security-Policy"), "manifest-src 'self'") {

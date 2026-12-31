@@ -434,7 +434,7 @@ func TestPrototypeIntegration(t *testing.T) {
 	app := newApplication(fs, as, ingestion.New(fs, as, client, ingestion.DefaultInterval), client)
 	request := func(method, path string, form url.Values) *httptest.ResponseRecorder {
 		t.Helper()
-		req := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+		req := httptest.NewRequestWithContext(ctx, method, path, strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		w := httptest.NewRecorder()
 		app.routes().ServeHTTP(w, req)
@@ -598,19 +598,19 @@ func TestPrototypeIntegration(t *testing.T) {
 			manualOpenedAt == nil {
 			t.Fatalf("display of already fetched article was not recorded: %v %v", manualOpenedAt, err)
 		}
-		postView := func(viewID string) int {
-			req := httptest.NewRequest(http.MethodPost, manualContentURL, nil)
+		postView := func(ctx context.Context, viewID string) int {
+			req := httptest.NewRequestWithContext(ctx, http.MethodPost, manualContentURL, nil)
 			req.Header.Set("X-Article-View-Id", viewID)
 			w := httptest.NewRecorder()
 			app.routes().ServeHTTP(w, req)
 			return w.Code
 		}
-		if status := postView("invalid"); status != http.StatusBadRequest {
+		if status := postView(ctx, "invalid"); status != http.StatusBadRequest {
 			t.Fatalf("invalid viewing ID: status %d", status)
 		}
 		viewID := "d67d845a-0fb5-46ee-9097-d440d014efdb"
 		for range 2 {
-			if status := postView(viewID); status != http.StatusOK {
+			if status := postView(ctx, viewID); status != http.StatusOK {
 				t.Fatalf("viewing event: status %d", status)
 			}
 		}
@@ -772,7 +772,7 @@ func TestPrototypeIntegration(t *testing.T) {
 		saved := find(before, existingURL)
 		input := `<opml version="2.0"><body><outline text="フォルダー"><outline title="新しい名前には変更しない" xmlUrl="https://opml.example.org/existing?a=1&amp;b=2"/><outline title="日本語 &amp; 新着" xmlUrl="https://opml.example.org/new"/><outline xmlUrl="https://opml.example.org/archived"/><outline xmlUrl="https://opml.example.org/existing?a=1&amp;b=2"/><outline xmlUrl="javascript:alert(1)"/></outline></body></opml>`
 		w := httptest.NewRecorder()
-		app.routes().ServeHTTP(w, opmlUpload(t, []byte(input), "/?q=Go&view=unread"))
+		app.routes().ServeHTTP(w, opmlUpload(ctx, t, []byte(input), "/?q=Go&view=unread"))
 		location, err := url.Parse(w.Header().Get("Location"))
 		if err != nil {
 			t.Fatal(err)
@@ -1117,7 +1117,7 @@ func TestPrototypeIntegration(t *testing.T) {
 		if nextUnread.Code != http.StatusOK || !strings.Contains(nextUnread.Body.String(), ">sort-fixture-21</a>") {
 			t.Fatalf("corrected publication time moved the boundary: %d", nextUnread.Code)
 		}
-		req := httptest.NewRequest(http.MethodGet, nextURL.String(), nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, nextURL.String(), nil)
 		req.Header.Set("Accept", "text/vnd.rss-reader.article-page+html")
 		fragment := httptest.NewRecorder()
 		app.routes().ServeHTTP(fragment, req)
@@ -1252,7 +1252,7 @@ func TestPrototypeIntegration(t *testing.T) {
 		saveArticle("new-arrival")
 		form := url.Values{"id": {matches[0][1], matches[1][1], matches[1][1]}}
 		for _, want := range []int64{2, 0} {
-			req := httptest.NewRequest("POST", "/articles/mark-read", strings.NewReader(form.Encode()))
+			req := httptest.NewRequestWithContext(ctx, "POST", "/articles/mark-read", strings.NewReader(form.Encode()))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.Header.Set("Accept", "application/json")
 			w := httptest.NewRecorder()

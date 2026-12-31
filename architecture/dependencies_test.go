@@ -36,7 +36,7 @@ func moduleName(path string) string {
 }
 
 func TestModuleDependencies(t *testing.T) {
-	cmd := exec.Command("go", "list", "-json", "./internal/...")
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-json", "./internal/...")
 	cmd.Dir = ".."
 	output, err := cmd.Output()
 	if err != nil {

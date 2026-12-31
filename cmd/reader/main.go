@@ -66,9 +66,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if command == "healthcheck" {
 		client := http.Client{Timeout: 2 * time.Second}
-		resp, err := client.Get("http://127.0.0.1:" + c.HealthcheckPort + "/healthz")
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+c.HealthcheckPort+"/healthz", nil)
+		if err != nil {
+			return err
+		}
+		resp, err := client.Do(req)
 		if err != nil {
 			return err
 		}
@@ -79,8 +86,6 @@ func run() error {
 		return nil
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	startup, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	if command == "migrate" {

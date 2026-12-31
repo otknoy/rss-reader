@@ -79,7 +79,7 @@ func TestDetailRendersRichContent(t *testing.T) {
 func TestImagePolicy(t *testing.T) {
 	app := &application{}
 	w := httptest.NewRecorder()
-	app.routes().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/unknown", nil))
+	app.routes().ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/unknown", nil))
 	policy := w.Header().Get("Content-Security-Policy")
 	if !strings.Contains(policy, "img-src https: http:") || !strings.Contains(policy, "default-src 'none'") {
 		t.Fatalf("unexpected CSP: %s", policy)
