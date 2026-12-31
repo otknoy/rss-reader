@@ -7,17 +7,8 @@ formatters:
     - goimports
 
 linters:
-  # 標準ルールも下に列挙し、有効なルールを明示する。
-  default: none
+  default: standard
   enable:
-    # デフォルトで有効なルール（golangci-lint v2.15.0）。
-    - errcheck
-    - govet
-    - ineffassign
-    - staticcheck
-    - unused
-
-    # 追加ルール（+ alpha）。
     - bodyclose
     - durationcheck
     - errorlint
