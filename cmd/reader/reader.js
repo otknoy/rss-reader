@@ -81,6 +81,28 @@
     (document.querySelector(".subscription-manager[open]") || document.body).append(notice);
   }
 
+  function replaceSidebar(nextSidebar) {
+    const sidebar = document.querySelector(".sidebar");
+    const sidebarScroll = sidebar.scrollTop;
+    folders.restoreFolders(nextSidebar);
+    const manager = sidebar.querySelector(".subscription-manager[open]");
+    const managerScroll = manager?.scrollTop;
+    const paneScroll = new Map(Array.from(manager?.querySelectorAll("[data-manager-pane]") || [],
+      pane => [pane.dataset.managerPane, pane.scrollTop]));
+    manager?.close();
+    nextSidebar.querySelector(".sidebar-toggle").replaceWith(sidebarToggle);
+    sidebar.replaceWith(nextSidebar);
+    if (manager) {
+      const nextManager = nextSidebar.querySelector(".subscription-manager");
+      nextManager.showModal();
+      nextManager.scrollTop = managerScroll;
+      for (const pane of nextManager.querySelectorAll("[data-manager-pane]")) {
+        pane.scrollTop = paneScroll.get(pane.dataset.managerPane) ?? 0;
+      }
+    }
+    nextSidebar.scrollTop = sidebarScroll;
+  }
+
   async function navigate(raw, options = {}) {
     const url = new URL(raw, location.href);
     if (url.origin !== location.origin) return;
@@ -168,27 +190,7 @@
         pagination.observeNextPage();
         nextList.scrollTop = sameContext ? listScroll : 0;
       }
-      if (refreshWorkspace) {
-        const sidebar = document.querySelector(".sidebar");
-        const sidebarScroll = sidebar.scrollTop;
-        folders.restoreFolders(nextSidebar);
-        const manager = sidebar.querySelector(".subscription-manager[open]");
-        const managerScroll = manager?.scrollTop;
-        const paneScroll = new Map(Array.from(manager?.querySelectorAll("[data-manager-pane]") || [],
-          pane => [pane.dataset.managerPane, pane.scrollTop]));
-        manager?.close();
-        nextSidebar.querySelector(".sidebar-toggle").replaceWith(sidebarToggle);
-        sidebar.replaceWith(nextSidebar);
-        if (manager) {
-          const nextManager = nextSidebar.querySelector(".subscription-manager");
-          nextManager.showModal();
-          nextManager.scrollTop = managerScroll;
-          for (const pane of nextManager.querySelectorAll("[data-manager-pane]")) {
-            pane.scrollTop = paneScroll.get(pane.dataset.managerPane) ?? 0;
-          }
-        }
-        nextSidebar.scrollTop = sidebarScroll;
-      }
+      if (refreshWorkspace) replaceSidebar(nextSidebar);
       if (oldID !== nextID) contentStatus.reset();
       oldReader.replaceWith(nextReader);
       document.querySelector(".shell").classList.toggle("has-detail", Boolean(nextID));
