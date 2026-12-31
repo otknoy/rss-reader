@@ -27,6 +27,7 @@ linters:
     - modernize
     - thelper
     - unparam
+    - fatcontext
   settings:
     nolintlint:
       require-explanation: true
