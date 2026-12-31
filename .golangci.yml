@@ -20,6 +20,7 @@ linters:
     - rowserrcheck
     - sqlclosecheck
     - unconvert
+    - unparam
   settings:
     nolintlint:
       require-explanation: true
