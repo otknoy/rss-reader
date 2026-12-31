@@ -38,6 +38,7 @@ linters:
     - containedctx
     - nilnesserr
     - nakedret
+    - usestdlibvars
   settings:
     nolintlint:
       require-explanation: true

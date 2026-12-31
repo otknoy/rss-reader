@@ -170,7 +170,7 @@ func (a *application) routes() http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		if r.Method == http.MethodPost {
 			if err := r.ParseForm(); err != nil {
-				http.Error(w, "入力が大きすぎるか不正です", 400)
+				http.Error(w, "入力が大きすぎるか不正です", http.StatusBadRequest)
 				return
 			}
 		}
@@ -182,11 +182,11 @@ func (a *application) routes() http.Handler {
 
 func fail(w http.ResponseWriter, err error) {
 	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, workspace.ErrFolderNotFound) {
-		http.Error(w, "見つかりません", 404)
+		http.Error(w, "見つかりません", http.StatusNotFound)
 		return
 	}
 	log.Printf("request failed: %v", err)
-	http.Error(w, "処理に失敗しました。ログを確認してください。", 500)
+	http.Error(w, "処理に失敗しました。ログを確認してください。", http.StatusInternalServerError)
 }
 
 func render(w http.ResponseWriter, v view) {
@@ -545,7 +545,7 @@ func (a *application) detail(w http.ResponseWriter, r *http.Request) {
 func (a *application) addFeed(w http.ResponseWriter, r *http.Request) {
 	raw := strings.TrimSpace(r.FormValue("url"))
 	if err := feeds.ValidateURL(raw); err != nil {
-		http.Error(w, err.Error(), 400)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	var folder *int64
@@ -606,7 +606,7 @@ func (a *application) refresh(w http.ResponseWriter, r *http.Request) {
 func (a *application) addArticle(w http.ResponseWriter, r *http.Request) {
 	raw := strings.TrimSpace(r.FormValue("url"))
 	if err := feeds.ValidateURL(raw); err != nil {
-		http.Error(w, err.Error(), 400)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	err := a.articles.Save(r.Context(), articles.Article{
@@ -654,7 +654,7 @@ func (a *application) openArticle(w http.ResponseWriter, r *http.Request) {
 func (a *application) state(w http.ResponseWriter, r *http.Request) {
 	kind, value := r.FormValue("kind"), r.FormValue("value")
 	if (kind != "read" && kind != "favorite") || (value != "true" && value != "false") {
-		http.Error(w, "不正な操作です", 400)
+		http.Error(w, "不正な操作です", http.StatusBadRequest)
 		return
 	}
 	n, err := id(r)
