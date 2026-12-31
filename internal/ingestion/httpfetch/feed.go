@@ -30,7 +30,7 @@ func (c *Client) FetchFeed(ctx context.Context, f feeds.Subscription) (result in
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.URL, nil)
 	if err != nil {
 		result.Err = err
-		return
+		return result
 	}
 	req.Header.Set("User-Agent", "PersonalRSSReader/0.1")
 	if f.ETag != "" {
@@ -43,7 +43,7 @@ func (c *Client) FetchFeed(ctx context.Context, f feeds.Subscription) (result in
 	resp, err := c.http.Do(req)
 	if err != nil {
 		result.Err = err
-		return
+		return result
 	}
 	defer func() { result.Err = errors.Join(result.Err, resp.Body.Close()) }()
 	if resp.StatusCode == http.StatusNotModified {
@@ -53,28 +53,28 @@ func (c *Client) FetchFeed(ctx context.Context, f feeds.Subscription) (result in
 		if value := resp.Header.Get("Last-Modified"); value != "" {
 			result.LastModified = value
 		}
-		return
+		return result
 	}
 	if resp.StatusCode != http.StatusOK {
 		result.Err = fmt.Errorf("HTTP %d", resp.StatusCode)
-		return
+		return result
 	}
 
 	const maxFeedBytes = 4 << 20
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxFeedBytes+1))
 	if err != nil {
 		result.Err = err
-		return
+		return result
 	}
 	if len(raw) > maxFeedBytes {
 		result.Err = errors.New("フィードが4MBを超えています")
-		return
+		return result
 	}
 
 	parsed, err := parseFeed(raw, resp.Request.URL, f)
 	if err != nil {
 		result.Err = err
-		return
+		return result
 	}
 	result.FetchResult = feeds.FetchResult{
 		Title:        parsed.Title,
@@ -84,7 +84,7 @@ func (c *Client) FetchFeed(ctx context.Context, f feeds.Subscription) (result in
 		LastModified: resp.Header.Get("Last-Modified"),
 	}
 	result.Articles = parsed.Items
-	return
+	return result
 }
 
 type parsedFeed struct {

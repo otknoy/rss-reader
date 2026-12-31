@@ -18,7 +18,7 @@ func TestFetchFullArticle(t *testing.T) {
 			t.Fatal("missing HTML Accept header")
 		}
 		return &http.Response{
-			StatusCode: 200,
+			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": {"text/html; charset=utf-8"}},
 			Body:       io.NopCloser(strings.NewReader(fixture)),
 			Request:    req,

@@ -27,6 +27,18 @@ linters:
     - modernize
     - thelper
     - unparam
+    - fatcontext
+    - usetesting
+    - bidichk
+    - gocheckcompilerdirectives
+    - errchkjson
+    - forcetypeassert
+    - gosec
+    - asasalint
+    - containedctx
+    - nilnesserr
+    - nakedret
+    - usestdlibvars
   settings:
     nolintlint:
       require-explanation: true

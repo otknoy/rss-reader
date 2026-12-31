@@ -144,7 +144,7 @@ func (s *Store) Search(ctx context.Context, q articles.Query) (r articles.Result
 		projection += ",last_opened_at"
 	}
 	paging := fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)-1, len(args))
-	rows, err := s.db.QueryContext(ctx, `SELECT `+projection+` FROM articles.entries`+where+` ORDER BY `+order+paging, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+projection+` FROM articles.entries`+where+` ORDER BY `+order+paging, args...) // #nosec G202 -- SQL uses fixed fragments and generated placeholder indexes; user values are bound.
 	if err != nil {
 		return r, err
 	}

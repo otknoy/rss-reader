@@ -19,7 +19,11 @@ func New() *Client { return &Client{http: publicClient()} }
 
 // publicClient checks every resolved address at connection time, including redirects.
 func publicClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		panic("httpfetch requires http.DefaultTransport to be an *http.Transport")
+	}
+	transport := base.Clone()
 	transport.Proxy = nil
 	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)
