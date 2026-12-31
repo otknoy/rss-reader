@@ -23,6 +23,7 @@ linters:
     - canonicalheader
     - contextcheck
     - noctx
+    - unqueryvet
     - modernize
     - thelper
     - unparam
