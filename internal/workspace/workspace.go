@@ -51,6 +51,7 @@ type Sidebar struct {
 	Closed         map[int64]bool
 	FolderName     string
 	FeedsByFolder  map[int64][]feeds.Subscription
+	UnreadTotal    int
 	UnreadByFeed   map[int64]int
 	UnreadByFolder map[int64]int
 }
@@ -98,6 +99,9 @@ func (s *Service) Load(ctx context.Context, query articles.Query, folderID *int6
 	sidebar.UnreadByFeed, err = s.unread.UnreadByFeed(ctx)
 	if err != nil {
 		return ArticleList{}, err
+	}
+	for _, count := range sidebar.UnreadByFeed {
+		sidebar.UnreadTotal += count
 	}
 	sidebar.UnreadByFolder = make(map[int64]int)
 	for _, feed := range sidebar.Feeds {

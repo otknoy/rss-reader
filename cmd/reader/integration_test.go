@@ -860,7 +860,19 @@ func TestPrototypeIntegration(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+		if err := as.Save(ctx, articles.Article{URL: "https://opml.example.org/manual-unread"}); err != nil {
+			t.Fatal(err)
+		}
+		unread, err := as.Search(ctx, articles.Query{View: "unread"})
+		if err != nil {
+			t.Fatal(err)
+		}
+
 		page := request("GET", "/?q=no-matching-article", nil)
+		allBadge := fmt.Sprintf(`<span>すべて</span><span class="unread-badge"><span class="visually-hidden">未読 </span><span data-unread-count>%d</span>`, unread.Total)
+		if !strings.Contains(page.Body.String(), allBadge) {
+			t.Fatalf("all unread count missing from filtered page: want %d", unread.Total)
+		}
 		if page.Code != http.StatusOK ||
 			!strings.Contains(page.Body.String(), `<span>空のフォルダー</span><span class="unread-badge"><span class="visually-hidden">未読 </span><span data-unread-count>1`) {
 			t.Fatalf("folder unread count missing from filtered page: %d", page.Code)

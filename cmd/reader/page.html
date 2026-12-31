@@ -473,16 +473,6 @@ label {
 [data-feed-drag] { cursor: grab; }
 [data-folder-drop].drop-target { background: #272d29; outline: 2px solid var(--accent); }
 .feed-list { padding: 4px 0 8px; }
-.feed-list .all-folders {
-  display: block;
-  margin-bottom: 6px;
-  padding: 5px 8px 5px 24px;
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-}
 [data-sidebar-folder] { margin-bottom: 6px; }
 [data-sidebar-folder] > summary {
   display: grid;
@@ -510,7 +500,7 @@ label {
   transform: rotate(-45deg);
 }
 [data-sidebar-folder][open] > summary > .folder-disclosure::before { transform: translateY(-2px) rotate(45deg); }
-[data-sidebar-folder] > summary > a, .feed-list .feed > a {
+.feed-list .all-folders, [data-sidebar-folder] > summary > a, .feed-list .feed > a {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -519,6 +509,15 @@ label {
   border-radius: 6px;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+.feed-list .all-folders {
+  align-items: center;
+  margin-bottom: 6px;
+  padding-inline-start: 24px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
 }
 [data-sidebar-folder] > summary > a {
   align-items: center;
@@ -826,7 +825,7 @@ header.list-header {
         <a class="all-folders"
            href="/?{{if .Filter}}view={{.Filter}}{{end}}{{if .NewestFirst}}{{if .Filter}}&amp;{{end}}sort=newest{{end}}"
            data-workspace-link data-sidebar-scope
-           {{if and (eq .FeedID 0) (not .Folder)}}aria-current="page"{{end}}>すべて</a>
+           {{if and (eq .FeedID 0) (not .Folder)}}aria-current="page"{{end}}><span>すべて</span>{{template "unread-badge" .AllUnread}}</a>
         <div data-folder-order-list>
           {{range .Folders}}
             <details {{if not (index $.ClosedFolders .ID)}}open{{end}} data-sidebar-folder="{{.ID}}" data-sortable-folder="{{.ID}}">
