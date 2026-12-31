@@ -288,7 +288,7 @@
         try {
           const readStatus = async (method) => {
             const headers = { Accept: "application/json" };
-            if (method === "POST") headers["X-Article-View-ID"] = request.id;
+            if (method === "POST") headers["X-Article-View-Id"] = request.id;
             const response = await fetch(`/articles/${id}/content-status`, {
               method, credentials: "same-origin", headers,
             });

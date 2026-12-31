@@ -20,6 +20,7 @@ linters:
     - rowserrcheck
     - sqlclosecheck
     - unconvert
+    - canonicalheader
     - modernize
     - thelper
     - unparam

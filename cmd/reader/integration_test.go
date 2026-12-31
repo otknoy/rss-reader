@@ -600,7 +600,7 @@ func TestPrototypeIntegration(t *testing.T) {
 		}
 		postView := func(viewID string) int {
 			req := httptest.NewRequest(http.MethodPost, manualContentURL, nil)
-			req.Header.Set("X-Article-View-ID", viewID)
+			req.Header.Set("X-Article-View-Id", viewID)
 			w := httptest.NewRecorder()
 			app.routes().ServeHTTP(w, req)
 			return w.Code
