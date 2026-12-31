@@ -34,6 +34,7 @@ linters:
     - errchkjson
     - forcetypeassert
     - gosec
+    - asasalint
   settings:
     nolintlint:
       require-explanation: true
