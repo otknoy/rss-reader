@@ -94,12 +94,16 @@ func (s *Store) Get(ctx context.Context, id int64) (articles.Article, error) {
 }
 
 // Open marks an article as read and reports whether that changed its state.
-func (s *Store) Open(ctx context.Context, id int64) (articles.Article, bool, error) {
+func (s *Store) Open(ctx context.Context, id int64) (_ articles.Article, _ bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return articles.Article{}, false, err
 	}
-	defer tx.Rollback()
+	defer func() {
+		if rollbackErr := tx.Rollback(); !errors.Is(rollbackErr, sql.ErrTxDone) {
+			err = errors.Join(err, rollbackErr)
+		}
+	}()
 
 	result, err := tx.ExecContext(ctx, `UPDATE articles.entries SET is_read=true
 		WHERE id=$1 AND deleted_at IS NULL AND NOT is_read`, id)
@@ -137,12 +141,16 @@ func (s *Store) SetState(ctx context.Context, id int64, kind string, value bool)
 }
 
 // setFavorite registers or removes a favorite for an existing article.
-func (s *Store) setFavorite(ctx context.Context, id int64, value bool) error {
+func (s *Store) setFavorite(ctx context.Context, id int64, value bool) (err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() {
+		if rollbackErr := tx.Rollback(); !errors.Is(rollbackErr, sql.ErrTxDone) {
+			err = errors.Join(err, rollbackErr)
+		}
+	}()
 
 	// Serialize favorite changes with bulk read and article deletion.
 	var lockedID int64
@@ -163,12 +171,16 @@ func (s *Store) setFavorite(ctx context.Context, id int64, value bool) error {
 }
 
 // MarkRead marks the specified non-deleted, non-favorite articles as read.
-func (s *Store) MarkRead(ctx context.Context, ids []int64) (int64, error) {
+func (s *Store) MarkRead(ctx context.Context, ids []int64) (_ int64, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	defer tx.Rollback()
+	defer func() {
+		if rollbackErr := tx.Rollback(); !errors.Is(rollbackErr, sql.ErrTxDone) {
+			err = errors.Join(err, rollbackErr)
+		}
+	}()
 
 	// Check favorites after acquiring entry locks so concurrent registrations
 	// are visible to the update.

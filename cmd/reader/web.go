@@ -729,7 +729,7 @@ func (a *application) contentStatus(w http.ResponseWriter, r *http.Request) {
 			redirect(w, r, "")
 			return
 		}
-		viewID := r.Header.Get("X-Article-View-ID")
+		viewID := r.Header.Get("X-Article-View-Id")
 		if viewID != "" {
 			var uuid pgtype.UUID
 			if err := uuid.Scan(viewID); err != nil {

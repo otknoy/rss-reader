@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -10,7 +11,7 @@ import (
 	"testing"
 )
 
-func opmlUpload(t *testing.T, content []byte, returnTo string) *http.Request {
+func opmlUpload(ctx context.Context, t *testing.T, content []byte, returnTo string) *http.Request {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -27,7 +28,7 @@ func opmlUpload(t *testing.T, content []byte, returnTo string) *http.Request {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/feeds/import", &body)
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/feeds/import", &body)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	return req
 }
@@ -50,19 +51,19 @@ func TestOPMLUploadValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
-			app.routes().ServeHTTP(w, opmlUpload(t, []byte(tc.content), "/"))
+			app.routes().ServeHTTP(w, opmlUpload(t.Context(), t, []byte(tc.content), "/"))
 			if w.Code != tc.status {
 				t.Fatalf("status=%d, want %d: %s", w.Code, tc.status, w.Body.String())
 			}
 		})
 	}
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/feeds/import", strings.NewReader(""))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/feeds/import", strings.NewReader(""))
 	app.routes().ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("missing upload: %d", w.Code)
 	}
-	req = opmlUpload(t, []byte(`<opml><body/></opml>`), "/")
+	req = opmlUpload(t.Context(), t, []byte(`<opml><body/></opml>`), "/")
 	req.Header.Set("Origin", "https://evil.example")
 	w = httptest.NewRecorder()
 	app.routes().ServeHTTP(w, req)

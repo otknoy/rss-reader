@@ -12,8 +12,10 @@ import (
 
 const pageSize = 20
 
-const favoriteExists = `EXISTS (SELECT 1 FROM articles.favorites fav WHERE fav.article_id=entries.id)`
-const listColumns = `id,source_id,source_name,url,title,published_at,is_read,` + favoriteExists + `,thumbnail_url`
+const (
+	favoriteExists = `EXISTS (SELECT 1 FROM articles.favorites fav WHERE fav.article_id=entries.id)`
+	listColumns    = `id,source_id,source_name,url,title,published_at,is_read,` + favoriteExists + `,thumbnail_url`
+)
 
 // Search returns list metadata and the total number of matches. Get loads an article's body.
 func (s *Store) Search(ctx context.Context, q articles.Query) (r articles.Result, err error) {
