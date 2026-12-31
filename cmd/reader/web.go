@@ -219,7 +219,7 @@ func redirect(w http.ResponseWriter, r *http.Request, message string) {
 		q.Set("message", message)
 	}
 	u.RawQuery = q.Encode()
-	http.Redirect(w, r, u.String(), http.StatusSeeOther)
+	http.Redirect(w, r, u.String(), http.StatusSeeOther) // #nosec G710 -- returnTo restricts the target to a local path.
 }
 
 func id(r *http.Request) (int64, error) {

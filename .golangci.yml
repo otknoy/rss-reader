@@ -33,6 +33,7 @@ linters:
     - gocheckcompilerdirectives
     - errchkjson
     - forcetypeassert
+    - gosec
   settings:
     nolintlint:
       require-explanation: true

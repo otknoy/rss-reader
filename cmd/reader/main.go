@@ -140,7 +140,7 @@ func run() error {
 	}
 	done := make(chan error, 1)
 	go func() {
-		log.Printf("RSS Reader listening on %s", c.ListenAddr)
+		log.Printf("RSS Reader listening on %q", c.ListenAddr) // #nosec G706 -- %q escapes newlines and other control characters.
 		done <- server.ListenAndServe()
 	}()
 

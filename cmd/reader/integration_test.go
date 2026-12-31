@@ -113,7 +113,7 @@ func TestDatabasePermissionsIntegration(t *testing.T) {
 		db    *sql.DB
 		table string
 	}{{fdb, "articles.entries"}, {fdb, "articles.favorites"}, {adb, "feeds.subscriptions"}} {
-		_, err := tc.db.ExecContext(ctx, `SELECT 1 FROM `+tc.table+` LIMIT 1`)
+		_, err := tc.db.ExecContext(ctx, `SELECT 1 FROM `+tc.table+` LIMIT 1`) // #nosec G202 -- table names are fixed test cases.
 		var pgerr *pgconn.PgError
 		if !errors.As(err, &pgerr) || pgerr.Code != "42501" {
 			t.Fatalf("expected permission denial for %s, got %v", tc.table, err)

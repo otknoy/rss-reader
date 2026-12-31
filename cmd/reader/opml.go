@@ -11,7 +11,7 @@ import (
 )
 
 func (a *application) importOPML(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseMultipartForm(feeds.MaxOPMLBytes + (64 << 10)); err != nil {
+	if err := r.ParseMultipartForm(feeds.MaxOPMLBytes + (64 << 10)); err != nil { // #nosec G120 -- routes wraps the request body with MaxBytesReader.
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			http.Error(w, feeds.ErrOPMLTooLarge.Error(), http.StatusRequestEntityTooLarge)
 		} else {
@@ -54,7 +54,7 @@ func (a *application) importOPML(w http.ResponseWriter, r *http.Request) {
 	q.Set("existing", strconv.Itoa(result.Existing))
 	q.Set("skipped", strconv.Itoa(result.Skipped))
 	target.RawQuery = q.Encode()
-	http.Redirect(w, r, target.String(), http.StatusSeeOther)
+	http.Redirect(w, r, target.String(), http.StatusSeeOther) // #nosec G710 -- returnTo restricts the target to a local path.
 }
 
 func (a *application) exportOPML(w http.ResponseWriter, r *http.Request) {

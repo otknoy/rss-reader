@@ -8,6 +8,7 @@ import (
 )
 
 func TestParseNestedOPML(t *testing.T) {
+	// #nosec G101 -- The URL credentials are dummy fixture data for the rejection test.
 	input := `<?xml version="1.0" encoding="UTF-8"?><opml version="2.0"><head><title>購読一覧</title></head><body>
  <outline text="フォルダー"><outline title="日本語 &amp; Go" text="別名" type="rss" xmlUrl="https://example.com/feed?a=1&amp;b=2"/>
  <outline text="入れ子"><outline text="Atom" xmlUrl=" https://example.com/atom "/></outline></outline>
