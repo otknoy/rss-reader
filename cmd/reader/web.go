@@ -107,6 +107,7 @@ type view struct {
 	FeedsByFolder                                             map[int64][]feeds.Subscription
 	ClosedFolders                                             map[int64]bool
 	FolderUnread, FeedUnread                                  map[int64]int
+	AllUnread                                                 int
 	Folders                                                   []feeds.Folder
 	Folder, FolderName                                        string
 	UnreadOnly, FavoritesOnly                                 bool
@@ -464,6 +465,7 @@ func (a *application) base(r *http.Request, articlePage bool) (view, error) {
 		ClosedFolders: list.Closed,
 		FolderUnread:  list.UnreadByFolder,
 		FeedUnread:    list.UnreadByFeed,
+		AllUnread:     list.UnreadTotal,
 		Folders:       list.Folders,
 		Folder:        folder,
 		FolderName:    folderName,

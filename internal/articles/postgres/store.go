@@ -221,10 +221,10 @@ func (s *Store) Delete(ctx context.Context, id int64) error {
 	return affected(r, e)
 }
 
-// UnreadByFeed returns unread counts for articles from feeds.
+// UnreadByFeed returns unread counts grouped by source ID, including manual articles at ID 0.
 func (s *Store) UnreadByFeed(ctx context.Context) (counts map[int64]int, err error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT source_id, count(*) FROM articles.entries
-		WHERE source_id > 0 AND deleted_at IS NULL AND NOT is_read GROUP BY source_id`)
+		WHERE deleted_at IS NULL AND NOT is_read GROUP BY source_id`)
 	if err != nil {
 		return nil, err
 	}

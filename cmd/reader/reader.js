@@ -510,6 +510,7 @@
     if (!selectedID()) mobileListScroll = window.scrollY;
     updateReadRow(row, true);
     if (result.changed) {
+      decrementUnreadBadge(document.querySelector(".feed-list .all-folders"));
       const feed = document.querySelector(`.feed-list a[data-feed-drag="${CSS.escape(result.sourceId)}"]`);
       decrementUnreadBadge(feed);
       decrementUnreadBadge(feed?.closest("[data-sidebar-folder]")?.querySelector("summary > a"));
