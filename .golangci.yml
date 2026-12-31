@@ -28,6 +28,7 @@ linters:
     - thelper
     - unparam
     - fatcontext
+    - usetesting
   settings:
     nolintlint:
       require-explanation: true
