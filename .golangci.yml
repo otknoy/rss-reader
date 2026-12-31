@@ -21,6 +21,7 @@ linters:
     - sqlclosecheck
     - unconvert
     - canonicalheader
+    - contextcheck
     - modernize
     - thelper
     - unparam

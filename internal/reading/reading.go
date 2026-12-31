@@ -79,7 +79,7 @@ func (s *Service) fetchContent(ctx context.Context, id int64, retry bool) error 
 		return nil
 	}
 
-	cleanup, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer stop()
 	return errors.Join(err, s.articles.FailFullContent(cleanup, id, err))
 }

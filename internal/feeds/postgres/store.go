@@ -157,7 +157,7 @@ func (s *Store) WithRefreshLock(ctx context.Context, run func() error) (err erro
 		return feeds.ErrRefreshInProgress
 	}
 	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		var unlocked bool
 		unlockErr := conn.QueryRowContext(cleanup, `SELECT pg_advisory_unlock(7221902)`).Scan(&unlocked)
