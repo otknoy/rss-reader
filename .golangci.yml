@@ -37,6 +37,7 @@ linters:
     - asasalint
     - containedctx
     - nilnesserr
+    - nakedret
   settings:
     nolintlint:
       require-explanation: true
