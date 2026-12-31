@@ -29,6 +29,7 @@ linters:
     - unparam
     - fatcontext
     - usetesting
+    - bidichk
   settings:
     nolintlint:
       require-explanation: true
