@@ -30,6 +30,7 @@ linters:
     - fatcontext
     - usetesting
     - bidichk
+    - gocheckcompilerdirectives
   settings:
     nolintlint:
       require-explanation: true
