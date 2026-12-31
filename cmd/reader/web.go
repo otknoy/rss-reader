@@ -690,9 +690,11 @@ func (a *application) markRead(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Header.Get("Accept") == "application/json" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(struct {
+		if err := json.NewEncoder(w).Encode(struct {
 			Count int64 `json:"count"`
-		}{count})
+		}{count}); err != nil {
+			log.Printf("write bulk read response: %v", err)
+		}
 		return
 	}
 	redirect(w, r, "")
