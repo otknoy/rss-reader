@@ -35,6 +35,7 @@ linters:
     - forcetypeassert
     - gosec
     - asasalint
+    - containedctx
   settings:
     nolintlint:
       require-explanation: true
