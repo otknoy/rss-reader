@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html/template"
 	"log"
+	"maps"
 	"net/http"
 	"net/url"
 	"rss-reader/internal/articles"
@@ -270,51 +271,49 @@ func parseListPagination(q url.Values, filter string, anchoredList bool) listPag
 	return pagination
 }
 
-// paginationLinks clears pagination parameters from q for subsequent links.
-func paginationLinks(q url.Values, filter string, anchoredList bool, anchorID int64, result articles.Result) (string, string) {
-	prev, next := "", ""
+func listLinkQuery(q url.Values, filter string, anchoredList bool) url.Values {
+	q = maps.Clone(q)
+	q.Del("page")
 	q.Del("published_at")
 	q.Del("anchor_read")
 	switch {
 	case filter == "history":
 		q.Del("after")
 		q.Del("opened_before")
+	case anchoredList:
+		q.Del("before")
+		q.Del("after")
+	}
+	return q
+}
+
+func paginationLinks(q url.Values, filter string, anchoredList bool, anchorID int64, result articles.Result) (string, string) {
+	q = maps.Clone(q)
+	prev, next := "", ""
+	switch {
+	case filter == "history":
 		if result.HasNext {
 			last := result.Items[len(result.Items)-1]
 			q.Set("after", strconv.FormatInt(last.ID, 10))
 			q.Set("opened_before", last.LastOpenedAt.UTC().Format(time.RFC3339Nano))
 			next = "/?" + q.Encode()
-			q.Del("after")
-			q.Del("opened_before")
 		}
 	case anchoredList:
-		q.Del("page")
-		q.Del("before")
-		q.Del("after")
+		link := func(key string, item articles.Article) string {
+			params := maps.Clone(q)
+			params.Set(key, strconv.FormatInt(item.ID, 10))
+			params.Set("published_at", item.PublishedAt.UTC().Format(time.RFC3339Nano))
+			if filter == "favorites" {
+				params.Set("anchor_read", strconv.FormatBool(item.IsRead))
+			}
+			return "/?" + params.Encode()
+		}
 		if len(result.Items) > 0 {
 			if result.HasPrevious {
-				first := result.Items[0]
-				q.Set("before", strconv.FormatInt(first.ID, 10))
-				q.Set("published_at", first.PublishedAt.UTC().Format(time.RFC3339Nano))
-				if filter == "favorites" {
-					q.Set("anchor_read", strconv.FormatBool(first.IsRead))
-				}
-				prev = "/?" + q.Encode()
-				q.Del("before")
-				q.Del("published_at")
-				q.Del("anchor_read")
+				prev = link("before", result.Items[0])
 			}
 			if result.HasNext {
-				last := result.Items[len(result.Items)-1]
-				q.Set("after", strconv.FormatInt(last.ID, 10))
-				q.Set("published_at", last.PublishedAt.UTC().Format(time.RFC3339Nano))
-				if filter == "favorites" {
-					q.Set("anchor_read", strconv.FormatBool(last.IsRead))
-				}
-				next = "/?" + q.Encode()
-				q.Del("after")
-				q.Del("published_at")
-				q.Del("anchor_read")
+				next = link("after", result.Items[len(result.Items)-1])
 			}
 		} else if anchorID > 0 && result.Total > 0 {
 			// Concurrent changes can empty an anchored page. Offer the beginning of the list.
@@ -330,11 +329,11 @@ func paginationLinks(q url.Values, filter string, anchoredList bool, anchorID in
 			next = "/?" + q.Encode()
 		}
 	}
-	q.Del("page")
 	return prev, next
 }
 
 func listControlLinks(q url.Values, filter string, unreadOnly bool) (favoritesOnly bool, unreadURL, favoritesURL, oldestURL, newestURL string) {
+	q = maps.Clone(q)
 	favoritesOnly = filter == "favorites" || filter == "unread-favorites"
 	filterURL := func(unread, favorite bool) string {
 		switch {
@@ -426,7 +425,8 @@ func (a *application) base(r *http.Request, articlePage bool) (view, error) {
 		back += "?" + q.Encode()
 	}
 	result := list.Result
-	prev, next := paginationLinks(q, filter, anchoredList, pagination.anchorID, result)
+	linkQuery := listLinkQuery(q, filter, anchoredList)
+	prev, next := paginationLinks(linkQuery, filter, anchoredList, pagination.anchorID, result)
 	if articlePage {
 		return view{Result: result, Filter: filter, Query: r.URL.Query().Get("q"), ListURL: back, ReturnTo: back, Next: next}, nil
 	}
@@ -435,7 +435,7 @@ func (a *application) base(r *http.Request, articlePage bool) (view, error) {
 		folderName = "未分類"
 	}
 
-	favoritesOnly, unreadURL, favoritesURL, oldestURL, newestURL := listControlLinks(q, filter, unreadOnly)
+	favoritesOnly, unreadURL, favoritesURL, oldestURL, newestURL := listControlLinks(linkQuery, filter, unreadOnly)
 
 	message := ""
 	switch r.URL.Query().Get("message") {
