@@ -3,16 +3,19 @@ package reading
 import (
 	"context"
 	"errors"
+	"fmt"
 	"rss-reader/internal/articles"
+	"slices"
 	"testing"
 )
 
 type contentStoreStub struct {
-	saved   []int64
-	failed  []int64
-	saveErr error
-	viewIDs []string
-	retries []bool
+	saved    []int64
+	failed   []int64
+	released []int64
+	saveErr  error
+	viewIDs  []string
+	retries  []bool
 }
 
 func (s *contentStoreStub) Open(context.Context, int64) (articles.Article, bool, error) {
@@ -43,9 +46,22 @@ func (s *contentStoreStub) FailFullContent(_ context.Context, id int64, _ error)
 	return nil
 }
 
-type contentFetcherStub struct{}
+func (s *contentStoreStub) ReleaseFullContent(ctx context.Context, id int64) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.released = append(s.released, id)
+	return nil
+}
 
-func (contentFetcherStub) FetchArticle(_ context.Context, url string) (articles.FullContent, error) {
+type contentFetcherStub struct {
+	fetch func(context.Context, string) (articles.FullContent, error)
+}
+
+func (s contentFetcherStub) FetchArticle(ctx context.Context, url string) (articles.FullContent, error) {
+	if s.fetch != nil {
+		return s.fetch(ctx, url)
+	}
 	return articles.FullContent{Text: "Article text", URL: url}, nil
 }
 
@@ -74,5 +90,42 @@ func TestRetryContentDoesNotRecordDisplay(t *testing.T) {
 	}
 	if len(store.retries) != 2 || store.retries[0] || !store.retries[1] {
 		t.Fatalf("unexpected retry flags: %v", store.retries)
+	}
+}
+
+func TestContentLeaseReleasedWhenRequestIsCanceled(t *testing.T) {
+	for _, retry := range []bool{false, true} {
+		t.Run(fmt.Sprintf("retry=%t", retry), func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			store := &contentStoreStub{}
+			service := New(store, contentFetcherStub{fetch: func(fetchCtx context.Context, _ string) (articles.FullContent, error) {
+				cancel()
+				return articles.FullContent{}, fmt.Errorf("fetch: %w", fetchCtx.Err())
+			}})
+
+			err := service.fetchContent(ctx, 4, retry)
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("fetchContent() = %v, want cancellation", err)
+			}
+			if !slices.Equal(store.released, []int64{4}) || len(store.failed) != 0 {
+				t.Fatalf("released = %v, failed = %v", store.released, store.failed)
+			}
+		})
+	}
+}
+
+func TestContentTimeoutIsRecordedAsFailure(t *testing.T) {
+	store := &contentStoreStub{}
+	service := New(store, contentFetcherStub{fetch: func(context.Context, string) (articles.FullContent, error) {
+		return articles.FullContent{}, context.DeadlineExceeded
+	}})
+
+	err := service.fetchContent(t.Context(), 4, false)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("fetchContent() = %v, want deadline exceeded", err)
+	}
+	if !slices.Equal(store.failed, []int64{4}) || len(store.released) != 0 {
+		t.Fatalf("failed = %v, released = %v", store.failed, store.released)
 	}
 }

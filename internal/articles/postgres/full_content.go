@@ -48,6 +48,12 @@ func (s *Store) FailFullContent(ctx context.Context, id int64, fetchErr error) e
 	return err
 }
 
+// ReleaseFullContent clears the lease while preserving any previous failure.
+func (s *Store) ReleaseFullContent(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE articles.entries SET full_fetch_until=NULL WHERE id=$1`, id)
+	return err
+}
+
 // FullContentStatus reads extraction state without loading the stored article bodies.
 func (s *Store) FullContentStatus(ctx context.Context, id int64) (status articles.ContentStatus, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM articles.full_contents f WHERE f.article_id=e.id),

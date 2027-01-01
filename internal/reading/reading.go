@@ -16,6 +16,7 @@ type articleStore interface {
 	ClaimFullContent(context.Context, int64, bool) (string, error)
 	SaveFullContent(context.Context, int64, articles.FullContent) error
 	FailFullContent(context.Context, int64, error) error
+	ReleaseFullContent(context.Context, int64) error
 }
 
 type contentFetcher interface {
@@ -81,5 +82,8 @@ func (s *Service) fetchContent(ctx context.Context, id int64, retry bool) error 
 
 	cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer stop()
+	if requestErr := ctx.Err(); requestErr != nil && errors.Is(err, requestErr) {
+		return errors.Join(err, s.articles.ReleaseFullContent(cleanup, id))
+	}
 	return errors.Join(err, s.articles.FailFullContent(cleanup, id, err))
 }
