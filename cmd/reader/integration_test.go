@@ -680,6 +680,12 @@ func TestPrototypeIntegration(t *testing.T) {
 		if url, err := freshStore.ClaimFullContent(ctx, queuedID, false); err != nil || url != "" {
 			t.Fatalf("overlapping claim: %q %v", url, err)
 		}
+		if err := as.ReleaseFullContent(ctx, queuedID); err != nil {
+			t.Fatal(err)
+		}
+		if url, err := freshStore.ClaimFullContent(ctx, queuedID, false); err != nil || url != queued.URL {
+			t.Fatalf("automatic claim after cancellation: %q %v", url, err)
+		}
 		if err := as.FailFullContent(ctx, queuedID, errors.New("temporary failure")); err != nil {
 			t.Fatal(err)
 		}
@@ -697,6 +703,16 @@ func TestPrototypeIntegration(t *testing.T) {
 		}
 		if url, err := freshStore.ClaimFullContent(ctx, queuedID, true); err != nil || url != queued.URL {
 			t.Fatalf("manual retry claim: %q %v", url, err)
+		}
+		if err := as.ReleaseFullContent(ctx, queuedID); err != nil {
+			t.Fatal(err)
+		}
+		retryStatus, err := as.FullContentStatus(ctx, queuedID)
+		if err != nil || retryStatus.Pending || retryStatus.Error != "temporary failure" {
+			t.Fatalf("status after canceled retry: %+v %v", retryStatus, err)
+		}
+		if url, err := freshStore.ClaimFullContent(ctx, queuedID, true); err != nil || url != queued.URL {
+			t.Fatalf("manual claim after cancellation: %q %v", url, err)
 		}
 		if err := as.SaveFullContent(ctx, queuedID, articles.FullContent{
 			HTML: "<p>取得済み本文</p>",
