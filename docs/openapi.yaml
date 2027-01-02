@@ -14,7 +14,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: 記事IDを正の10進整数の文字列で指定します。
+          description: 記事IDを1から9223372036854775807までの10進文字列で指定します。
           schema:
             type: string
             pattern: '^[1-9][0-9]*$'
@@ -60,6 +60,16 @@ paths:
                 error:
                   code: article_not_found
                   message: 記事が見つかりません。
+        '500':
+          description: お気に入りを更新できませんでした。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: internal_error
+                  message: お気に入りを更新できませんでした。
 components:
   schemas:
     ErrorResponse:

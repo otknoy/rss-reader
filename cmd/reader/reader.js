@@ -147,17 +147,6 @@
       const nextContext = contextKey(responseURL);
       const sameContext = nextContext === currentContext;
       const change = options.stateChange;
-      if (sameContext && change?.kind === "favorite" && !isFavoritesView(responseURL.searchParams)) {
-        // The result set is unchanged. Keep the rows, keyboard cursor and scroll in place.
-        for (const article of document.querySelectorAll("[data-article-id], .reader[data-reading-id]")) {
-          if ((article.dataset.articleId || article.dataset.readingId) === change.id) {
-            updateFavoriteButton(article, change.value === "true");
-          }
-        }
-        updateBulkReadAvailability(document.querySelector("[data-mark-loaded-read]"), articleRows());
-        return;
-      }
-
       const next = new DOMParser().parseFromString(html, "text/html");
       const nextReader = next.querySelector("#reader-pane");
       const nextList = next.querySelector("#list-pane");
@@ -175,15 +164,11 @@
 
       const filter = responseURL.searchParams.get("view");
       const keepArticleList = sameContext && filter !== "read" &&
-        (change?.kind === "read" || change?.kind === "favorite");
+        change?.kind === "read";
       const refreshWorkspace = !sameContext || options.refreshList;
       if (keepArticleList) {
         const row = articleRows().find(item => item.dataset.articleId === change.id);
-        if (row && change.kind === "read") updateReadRow(row, change.value === "true");
-        if (row && change.kind === "favorite") {
-          if (change.value === "true") updateFavoriteButton(row, true);
-          else row.remove();
-        }
+        if (row) updateReadRow(row, change.value === "true");
         oldList.querySelector("[data-result-count]").textContent = nextList.querySelector("[data-result-count]").textContent;
       } else if (refreshWorkspace) {
         oldList.replaceWith(nextList);
@@ -693,17 +678,38 @@
       item => item.querySelector('input[name="kind"]')?.value === "favorite",
     );
     if (!form) return;
-    const body = new URLSearchParams(new FormData(form));
+    await setFavorite(stateChange(form, new FormData(form)));
+  }
+
+  async function setFavorite(change) {
+    if (favoritePending || pageMovePending) return;
     favoritePending = true;
+    document.querySelector(".workspace-error")?.remove();
+    const favorite = change.value === "true";
     try {
-      await navigate(form.action, {
-        method: "POST",
-        body,
-        stateChange: stateChange(form, body),
-        history: "replace",
-        refreshList: true,
-        keepReaderScroll: true,
+      const response = await fetch(`/api/v1/articles/${change.id}/favorite`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ favorite }),
       });
+      if (response.status !== 204) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error?.message || "お気に入りを更新できませんでした。");
+      }
+
+      if (isFavoritesView(new URL(location.href).searchParams)) {
+        await navigate(location.href, { history: "none", refreshList: true, keepReaderScroll: true });
+        return;
+      }
+      for (const article of document.querySelectorAll("[data-article-id], .reader[data-reading-id]")) {
+        if ((article.dataset.articleId || article.dataset.readingId) === change.id) {
+          updateFavoriteButton(article, favorite);
+        }
+      }
+      updateBulkReadAvailability(document.querySelector("[data-mark-loaded-read]"), articleRows());
+    } catch (error) {
+      showError(error.message || "お気に入りを更新できませんでした。");
     } finally {
       favoritePending = false;
     }
@@ -1067,10 +1073,15 @@
     } else if (form.method.toLowerCase() === "post") {
       event.preventDefault();
       const data = new FormData(form);
+      const change = stateChange(form, data);
+      if (change.id && change.kind === "favorite") {
+        void setFavorite(change);
+        return;
+      }
       void navigate(form.action, {
         method: "POST",
         body: form.enctype === "multipart/form-data" ? data : new URLSearchParams(data),
-        stateChange: stateChange(form, data),
+        stateChange: change,
         history: "replace",
         refreshList: true,
         keepReaderScroll: true,
