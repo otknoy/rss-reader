@@ -3,7 +3,6 @@ package config
 
 import (
 	"fmt"
-	"net"
 	"os"
 	"rss-reader/internal/ingestion"
 	"time"
@@ -15,7 +14,6 @@ type Config struct {
 	FeedsDatabaseURL    string
 	ArticlesDatabaseURL string
 	ListenAddr          string
-	HealthcheckPort     string
 	FetchInterval       time.Duration
 }
 
@@ -37,8 +35,6 @@ func LoadConfig(command string) (c Config, err error) {
 		if command == "web" {
 			c.ListenAddr = listenAddr()
 		}
-	case "healthcheck":
-		_, c.HealthcheckPort, err = net.SplitHostPort(listenAddr())
 	default:
 		return Config{}, fmt.Errorf("unknown command %q", command)
 	}

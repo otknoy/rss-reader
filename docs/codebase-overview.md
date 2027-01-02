@@ -65,7 +65,6 @@ flowchart LR
 | `reader fetch` | 次回取得時刻にかかわらず、購読中のフィードを一巡する |
 | `reader fetch --due` | 期限を迎えたフィードを一巡する。Kubernetes では CronJob が呼び出す |
 | `reader migrate` | 管理者用の `DATABASE_URL` で未適用の SQL を順番に実行する |
-| `reader healthcheck` | ローカルの `/healthz` を確認する。ハンドラーは両方のアプリ用 DB 接続を確認する |
 
 Web と取得コマンドは、購読ストアに `FEEDS_DATABASE_URL`、記事ストアに `ARTICLES_DATABASE_URL` を使います。設定例は [.env.example](../.env.example) を参照してください。
 

@@ -54,10 +54,10 @@ func run() error {
 	if len(os.Args) > 1 {
 		command = os.Args[1]
 	}
-	if command != "web" && command != "fetch" && command != "migrate" && command != "healthcheck" {
-		return errors.New("usage: reader [web|fetch [--due]|migrate|healthcheck]")
+	if command != "web" && command != "fetch" && command != "migrate" {
+		return errors.New("usage: reader [web|fetch [--due]|migrate]")
 	}
-	if command != "healthcheck" && len(os.Args) > 2 &&
+	if len(os.Args) > 2 &&
 		(command != "fetch" || len(os.Args) != 3 || os.Args[2] != "--due") {
 		return errors.New("only fetch accepts --due")
 	}
@@ -69,22 +69,6 @@ func run() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if command == "healthcheck" {
-		client := http.Client{Timeout: 2 * time.Second}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+c.HealthcheckPort+"/healthz", nil)
-		if err != nil {
-			return err
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			return err
-		}
-		defer closeResource(resp.Body)
-		if resp.StatusCode != http.StatusOK {
-			return errors.New("unhealthy")
-		}
-		return nil
-	}
 
 	startup, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
