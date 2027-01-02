@@ -30,6 +30,7 @@ paths:
               properties:
                 favorite:
                   type: boolean
+                  x-go-type: "*bool"
             examples:
               add:
                 value:
