@@ -144,6 +144,13 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("POST /articles", a.addArticle)
 	mux.HandleFunc("POST /articles/mark-read", a.markRead)
 	mux.HandleFunc("POST /articles/{id}/state", a.state)
+	HandlerWithOptions(a, StdHTTPServerOptions{
+		BaseURL:    "/api/v1",
+		BaseRouter: mux,
+		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) {
+			writeAPIError(w, http.StatusBadRequest, "invalid_request", "パラメーターが不正です。")
+		},
+	})
 	mux.HandleFunc("POST /articles/{id}/open", a.openArticle)
 	mux.HandleFunc("GET /articles/{id}/content-status", a.contentStatus)
 	mux.HandleFunc("POST /articles/{id}/content-status", a.contentStatus)
