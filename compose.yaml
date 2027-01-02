@@ -60,11 +60,6 @@ services:
           path: ./go.mod
         - action: rebuild
           path: ./go.sum
-    healthcheck:
-      test: ["CMD", "/app/reader", "healthcheck"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
 
   postgres-monitor-setup:
     image: postgres:19.0-bookworm

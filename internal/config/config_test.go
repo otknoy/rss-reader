@@ -17,7 +17,6 @@ func TestLoadConfigReadsOnlyCommandSettings(t *testing.T) {
 		want    Config
 	}{
 		{"migrate", Config{DatabaseURL: "admin"}},
-		{"healthcheck", Config{HealthcheckPort: "9000"}},
 		{"fetch", Config{FeedsDatabaseURL: "feeds", ArticlesDatabaseURL: "articles", FetchInterval: 45 * time.Minute}},
 		{"web", Config{FeedsDatabaseURL: "feeds", ArticlesDatabaseURL: "articles", ListenAddr: ":9000", FetchInterval: 45 * time.Minute}},
 	} {
