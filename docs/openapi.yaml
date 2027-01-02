@@ -1,0 +1,81 @@
+openapi: 3.1.0
+info:
+  title: RSS Reader API
+  version: 1.0.0
+servers:
+  - url: /api/v1
+paths:
+  /articles/{id}/favorite:
+    put:
+      operationId: setArticleFavorite
+      summary: 記事のお気に入り状態を設定する
+      description: 同じ値を再送しても、お気に入り状態は同じです。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 記事IDを正の10進整数の文字列で指定します。
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+          example: '42'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - favorite
+              properties:
+                favorite:
+                  type: boolean
+            examples:
+              add:
+                value:
+                  favorite: true
+              remove:
+                value:
+                  favorite: false
+      responses:
+        '204':
+          description: お気に入り状態を設定しました。
+        '400':
+          description: 記事IDまたはリクエスト本文が不正です。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: invalid_request
+                  message: 入力が不正です。
+        '404':
+          description: 記事が見つかりません。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: article_not_found
+                  message: 記事が見つかりません。
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              description: クライアントの分岐に使うエラーコード。
+            message:
+              type: string
+              description: 利用者向けのエラーメッセージ。
